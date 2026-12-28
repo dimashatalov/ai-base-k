@@ -50,6 +50,42 @@ pub(crate) struct ReferenceCard {
     tags: Vec<TagChoice>,
 }
 
+#[laravel::query]
+pub struct LibraryFilters {
+    #[default]
+    pub q: String,
+    pub category_ids: Option<String>,
+    pub tag_ids: Option<String>,
+    pub sort: Option<String>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct LibraryFilterState {
+    q: String,
+    category_ids: Vec<i64>,
+    tag_ids: Vec<i64>,
+    sort: String,
+}
+
+impl LibraryFilters {
+    pub(crate) fn state(&self) -> LibraryFilterState {
+        LibraryFilterState {
+            q: self.q.trim().to_owned(),
+            category_ids: parse_ids(self.category_ids.as_deref()),
+            tag_ids: parse_ids(self.tag_ids.as_deref()),
+            sort: self.sort_name().to_owned(),
+        }
+    }
+
+    fn sort_name(&self) -> &'static str {
+        if self.sort.as_deref() == Some("title") {
+            "title"
+        } else {
+            "recent"
+        }
+    }
+}
+
 #[laravel::input]
 #[validate(authenticated)]
 pub struct NewReference {
@@ -92,7 +128,7 @@ pub struct UpdateReference {
     image: Option<UploadedFile>,
 }
 
-pub async fn create() -> laravel::Result<Page> {
+pub async fn create(Authenticated(user): Authenticated<crate::models::User>) -> laravel::Result<Page> {
     let categories = Category::query().order_by(Category::name).get().await?;
     let tags = Tag::query().order_by(Tag::name).get().await?;
     let category_options = category_choices(&categories);
@@ -102,6 +138,7 @@ pub async fn create() -> laravel::Result<Page> {
         "References/Form",
         props! {
             "mode" => "create",
+            "user" => &user.name,
             "reference" => Option::<ReferenceData>::None,
             "categories" => category_options,
             "tags" => tag_options,
@@ -150,17 +187,23 @@ pub async fn store(Valid(input): Valid<NewReference>) -> laravel::Result<Redirec
     Ok(Redirect::to(format!("/admin/references/{}", reference.id)))
 }
 
-pub async fn show(Params(id): Params<i64>) -> laravel::Result<Page> {
+pub async fn show(
+    Params(id): Params<i64>,
+    Authenticated(user): Authenticated<crate::models::User>,
+) -> laravel::Result<Page> {
     let reference = load_reference(id).await?;
     let categories = Category::query().order_by(Category::name).get().await?;
 
     Ok(inertia::render(
         "References/Show",
-        props! { "reference" => reference_data(reference, &categories) },
+        props! { "reference" => reference_data(reference, &categories), "user" => &user.name },
     ))
 }
 
-pub async fn edit(Params(id): Params<i64>) -> laravel::Result<Page> {
+pub async fn edit(
+    Params(id): Params<i64>,
+    Authenticated(user): Authenticated<crate::models::User>,
+) -> laravel::Result<Page> {
     let reference = load_reference(id).await?;
     let categories = Category::query().order_by(Category::name).get().await?;
     let tags = Tag::query().order_by(Tag::name).get().await?;
@@ -169,6 +212,7 @@ pub async fn edit(Params(id): Params<i64>) -> laravel::Result<Page> {
         "References/Form",
         props! {
             "mode" => "edit",
+            "user" => &user.name,
             "reference" => reference_data(reference, &categories),
             "categories" => category_choices(&categories),
             "tags" => tag_choices(&tags),
@@ -245,19 +289,50 @@ pub async fn image(Params((id, variant)): Params<(i64, String)>) -> laravel::Res
     storage::disk("local")?.response(&path)
 }
 
-pub(crate) async fn cards() -> laravel::Result<laravel::pagination::Paginator<ReferenceCard>> {
-    let categories = Category::query().order_by(Category::name).get().await?;
-    let category_paths: std::collections::HashMap<_, _> = category_choices(&categories)
+pub(crate) async fn cards(
+    filters: &LibraryFilters,
+    categories: &[Category],
+) -> laravel::Result<laravel::pagination::Paginator<ReferenceCard>> {
+    let category_paths: std::collections::HashMap<_, _> = category_choices(categories)
         .into_iter()
         .map(|category| (category.id, category))
         .collect();
 
-    Ok(Reference::query()
-        .with((Reference::categories, Reference::tags))
-        .order_by(Reference::updated_at.desc())
-        .order_by(Reference::id.desc())
+    let query_text = filters.q.trim();
+    let category_ids = parse_ids(filters.category_ids.as_deref());
+    let tag_ids = parse_ids(filters.tag_ids.as_deref());
+    let mut query = Reference::query().with((Reference::categories, Reference::tags));
+
+    if !query_text.is_empty() {
+        query = query.filter(
+            Reference::title.contains(query_text)
+                | Reference::description.contains(query_text)
+                | Reference::notes.contains(query_text)
+                | Reference::source.contains(query_text)
+                | Reference::attribution.contains(query_text)
+                | Reference::categories.exists_where(Category::name.contains(query_text))
+                | Reference::tags.exists_where(Tag::name.contains(query_text)),
+        );
+    }
+    if !category_ids.is_empty() {
+        query = query.has_where(Reference::categories, Category::id.is_in(&category_ids));
+    }
+    if !tag_ids.is_empty() {
+        query = query.has_where(Reference::tags, Tag::id.is_in(&tag_ids));
+    }
+
+    query = if filters.sort_name() == "title" {
+        query.order_by(Reference::title).order_by(Reference::id)
+    } else {
+        query
+            .order_by(Reference::created_at.desc())
+            .order_by(Reference::id.desc())
+    };
+
+    Ok(query
         .paginate(24)
         .await?
+        .with_query_string()
         .map(|reference| ReferenceCard {
             id: reference.id,
             title: reference.title.clone(),
@@ -270,6 +345,19 @@ pub(crate) async fn cards() -> laravel::Result<laravel::pagination::Paginator<Re
                 .collect(),
             tags: reference.tags.iter().map(tag_choice).collect(),
         }))
+}
+
+fn parse_ids(value: Option<&str>) -> Vec<i64> {
+    let mut ids = value
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|value| value.trim().parse::<i64>().ok())
+        .filter(|id| *id > 0)
+        .collect::<Vec<_>>();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.truncate(50);
+    ids
 }
 
 pub(crate) fn category_choices(categories: &[Category]) -> Vec<CategoryChoice> {

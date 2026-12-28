@@ -14,7 +14,7 @@
     --color-paper: #f3f2ee;
     --color-surface: #fffefa;
     --color-ink: #252622;
-    --color-muted: #72736d;
+    --color-muted: #62635d;
     --color-line: #deded8;
     --color-accent: #363832;
     --color-accent-soft: #e8e7e1;
@@ -48,6 +48,17 @@ input {
 
 @layer components {
     .form-control {
-        @apply block w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-muted/70 focus:border-[#777970] focus:ring-2 focus:ring-[#777970]/20;
+        @apply block w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-muted focus:border-[#777970] focus:ring-2 focus:ring-[#777970]/20;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

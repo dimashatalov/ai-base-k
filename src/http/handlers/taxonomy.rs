@@ -4,9 +4,26 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
+use serde::Serialize;
 
 use crate::http::handlers::references::{category_choices, tag_choices};
-use crate::models::{Category, Tag};
+use crate::models::{Category, Tag, User};
+
+#[derive(Serialize)]
+struct ManagedCategory {
+    id: i64,
+    name: String,
+    path: String,
+    parent_id: Option<i64>,
+    reference_count: u64,
+}
+
+#[derive(Serialize)]
+struct ManagedTag {
+    id: i64,
+    name: String,
+    reference_count: u64,
+}
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -23,15 +40,54 @@ pub struct TagInput {
     name: String,
 }
 
-pub async fn index() -> laravel::Result<Page> {
-    let categories = Category::query().order_by(Category::name).get().await?;
-    let tags = Tag::query().order_by(Tag::name).get().await?;
+pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let category_models = Category::query()
+        .with_count(Category::references)
+        .order_by(Category::name)
+        .get()
+        .await?;
+    let tag_models = Tag::query()
+        .with_count(Tag::references)
+        .order_by(Tag::name)
+        .get()
+        .await?;
+    let category_counts: std::collections::HashMap<_, _> = category_models
+        .iter()
+        .map(|category| (category.id, category.references.count()))
+        .collect();
+    let tag_counts: std::collections::HashMap<_, _> =
+        tag_models.iter().map(|tag| (tag.id, tag.references.count())).collect();
+    let categories = category_choices(&category_models)
+        .into_iter()
+        .map(|category| {
+            let id = category.id;
+            ManagedCategory {
+                id,
+                name: category.name,
+                path: category.path,
+                parent_id: category.parent_id,
+                reference_count: category_counts.get(&id).copied().unwrap_or_default(),
+            }
+        })
+        .collect::<Vec<_>>();
+    let tags = tag_choices(&tag_models)
+        .into_iter()
+        .map(|tag| {
+            let id = tag.id;
+            ManagedTag {
+                id,
+                name: tag.name,
+                reference_count: tag_counts.get(&id).copied().unwrap_or_default(),
+            }
+        })
+        .collect::<Vec<_>>();
 
     Ok(inertia::render(
         "Taxonomy/Index",
         props! {
-            "categories" => category_choices(&categories),
-            "tags" => tag_choices(&tags),
+            "user" => &user.name,
+            "categories" => categories,
+            "tags" => tags,
         },
     ))
 }

@@ -216,7 +216,7 @@ async fn taxonomy_admin_can_create_nested_categories_and_tags(app: Application) 
         .await
         .assert_redirect_to("/admin/taxonomy");
 
-    let parent = Category::first_where(Category::slug.eq("design"))
+    let mut parent = Category::first_where(Category::slug.eq("design"))
         .await?
         .expect("parent category should exist");
     let parent_id = parent.id.to_string();
@@ -230,6 +230,15 @@ async fn taxonomy_admin_can_create_nested_categories_and_tags(app: Application) 
         .await?
         .expect("child category should exist");
     assert_eq!(child.parent_id, Some(parent.id));
+    let child_id = child.id.to_string();
+
+    app.put(format!("/admin/categories/{}", parent.id))
+        .acting_as(&user)
+        .form([("name", "Design"), ("parent_id", child_id.as_str())])
+        .await
+        .assert_invalid(&["parent_id"]);
+    parent.refresh().await?;
+    assert_eq!(parent.parent_id, None);
 
     app.post("/admin/tags")
         .acting_as(&user)
@@ -240,6 +249,55 @@ async fn taxonomy_admin_can_create_nested_categories_and_tags(app: Application) 
         .await?
         .expect("tag should exist");
     assert_eq!(tag.name, "Reusable patterns");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn library_search_matches_reference_text_taxonomy_and_selected_filters(app: Application) -> laravel::Result<()> {
+    let user = admin_user().await?;
+    let category = create!(Category {
+        name: "Editorial",
+        slug: "editorial",
+        parent_id: None
+    })
+    .await?;
+    let tag = create!(Tag {
+        name: "Zine layout",
+        slug: "zine-layout"
+    })
+    .await?;
+    let reference = create!(Reference {
+        title: "Quiet composition",
+        description: Some("A restrained page with a large title."),
+        notes: Some("Keep this layout in mind."),
+        source: Some("https://example.test/editorial"),
+        attribution: Some("Example studio"),
+        original_path: "references/search-original.png",
+        thumbnail_path: "thumbnails/search-thumbnail.png",
+        image_content_type: "image/png",
+        image_size_bytes: 128,
+        image_width: 40,
+        image_height: 30,
+    })
+    .await?;
+    reference.categories().sync(&[category.id]).await?;
+    reference.tags().sync(&[tag.id]).await?;
+
+    app.get(format!(
+        "/admin?q=zine&category_ids={}&tag_ids={}&sort=title",
+        category.id, tag.id
+    ))
+    .acting_as(&user)
+    .await
+    .assert_inertia()
+    .component("Library/Index")
+    .equals("filters.q", "zine")
+    .equals("filters.category_ids.0", category.id)
+    .equals("filters.tag_ids.0", tag.id)
+    .equals("filters.sort", "title")
+    .equals("references.total", 1)
+    .equals("references.data.0.title", "Quiet composition");
 
     Ok(())
 }
