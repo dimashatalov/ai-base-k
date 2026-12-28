@@ -1,2 +1,4 @@
 pub mod auth;
 pub mod library;
+pub mod references;
+pub mod taxonomy;

@@ -45,3 +45,9 @@ input {
     outline: 2px solid #65675e;
     outline-offset: 3px;
 }
+
+@layer components {
+    .form-control {
+        @apply block w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-muted/70 focus:border-[#777970] focus:ring-2 focus:ring-[#777970]/20;
+    }
+}

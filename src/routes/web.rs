@@ -1,7 +1,7 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, library};
+use crate::http::handlers::{auth, library, references, taxonomy};
 
 pub fn routes(route: &mut Router) {
     route.get("/", async || Redirect::to("/admin"));
@@ -13,6 +13,20 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.get("/admin", library::show);
+        route.get("/admin/references/create", references::create);
+        route.post("/admin/references", references::store);
+        route.get("/admin/references/{reference}", references::show);
+        route.get("/admin/references/{reference}/edit", references::edit);
+        route.put("/admin/references/{reference}", references::update);
+        route.delete("/admin/references/{reference}", references::destroy);
+        route.get("/admin/references/{reference}/image/{variant}", references::image);
+        route.get("/admin/taxonomy", taxonomy::index);
+        route.post("/admin/categories", taxonomy::store_category);
+        route.put("/admin/categories/{category}", taxonomy::update_category);
+        route.delete("/admin/categories/{category}", taxonomy::destroy_category);
+        route.post("/admin/tags", taxonomy::store_tag);
+        route.put("/admin/tags/{tag}", taxonomy::update_tag);
+        route.delete("/admin/tags/{tag}", taxonomy::destroy_tag);
         route.post("/logout", auth::logout);
     });
 

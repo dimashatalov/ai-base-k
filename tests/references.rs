@@ -1,0 +1,292 @@
+use std::io::Cursor;
+
+use app::models::{Category, Reference, Tag, User};
+use image::{DynamicImage, ImageFormat, Rgb};
+use laravel::http::client::Attachment;
+use laravel::model::create;
+use laravel::storage;
+use laravel::testing::prelude::*;
+use serde_json::json;
+
+#[laravel::test]
+async fn guests_cannot_open_catalogue_or_taxonomy_pages(app: Application) {
+    app.get("/admin/references/create").await.assert_redirect_to("/login");
+    app.get("/admin/taxonomy").await.assert_redirect_to("/login");
+    app.post("/admin/references").await.assert_redirect_to("/login");
+    app.post("/admin/categories").await.assert_redirect_to("/login");
+    app.post("/admin/tags").await.assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn administrators_can_create_a_reference_with_one_thumbnail_and_multiple_links(
+    app: Application,
+) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = admin_user().await?;
+    let category = create!(Category {
+        name: "Design",
+        slug: "design",
+        parent_id: None
+    })
+    .await?;
+    let child = create!(Category {
+        name: "Landing pages",
+        slug: "landing-pages",
+        parent_id: Some(category.id)
+    })
+    .await?;
+    let tag = create!(Tag {
+        name: "Editorial",
+        slug: "editorial"
+    })
+    .await?;
+    let child_id = child.id.to_string();
+    let tag_id = tag.id.to_string();
+
+    let response = app
+        .post("/admin/references")
+        .acting_as(&user)
+        .attach("image", Attachment::fake_image("reference.png", 80, 60))
+        .form([
+            ("title", "Quiet editorial landing page"),
+            ("description", "Large typography and a calm grid."),
+            ("notes", "Keep the title scale and whitespace in mind."),
+            ("source", "https://example.test/work"),
+            ("attribution", "Example Studio"),
+            ("category_ids[]", child_id.as_str()),
+            ("tag_ids[]", tag_id.as_str()),
+        ])
+        .await;
+
+    response.assert_redirect();
+
+    let reference = Reference::first_where(Reference::title.eq("Quiet editorial landing page"))
+        .await?
+        .expect("reference should have been stored");
+    assert_eq!(
+        reference.description.as_deref(),
+        Some("Large typography and a calm grid.")
+    );
+    assert_eq!(reference.image_width, 80);
+    assert_eq!(reference.image_height, 60);
+    assert_eq!(reference.image_content_type, "image/png");
+    assert!(reference.original_path.starts_with("references/"));
+    assert!(reference.thumbnail_path.starts_with("thumbnails/"));
+    assert_ne!(reference.original_path, reference.thumbnail_path);
+    app.assert_database_has(
+        "reference_category",
+        json!({
+            "reference_id": reference.id,
+            "category_id": child.id,
+        }),
+    )
+    .await;
+    app.assert_database_has(
+        "reference_tag",
+        json!({
+            "reference_id": reference.id,
+            "tag_id": tag.id,
+        }),
+    )
+    .await;
+    disk.assert_exists(&reference.original_path).await;
+    disk.assert_exists(&reference.thumbnail_path).await;
+
+    app.get(format!("/admin/references/{}/image/original", reference.id))
+        .acting_as(&user)
+        .await
+        .assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn administrators_can_update_and_delete_references_and_their_media(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = admin_user().await?;
+    let first_category = create!(Category {
+        name: "Design",
+        slug: "design",
+        parent_id: None
+    })
+    .await?;
+    let second_category = create!(Category {
+        name: "Code",
+        slug: "code",
+        parent_id: None
+    })
+    .await?;
+    let first_tag = create!(Tag {
+        name: "Minimal",
+        slug: "minimal"
+    })
+    .await?;
+    let second_tag = create!(Tag {
+        name: "Motion",
+        slug: "motion"
+    })
+    .await?;
+    let first_category_id = first_category.id.to_string();
+    let first_tag_id = first_tag.id.to_string();
+
+    app.post("/admin/references")
+        .acting_as(&user)
+        .attach("image", Attachment::fake_image("first.png", 32, 24))
+        .form([
+            ("title", "First title"),
+            ("category_ids[]", first_category_id.as_str()),
+            ("tag_ids[]", first_tag_id.as_str()),
+        ])
+        .await
+        .assert_redirect();
+
+    let mut reference = Reference::first_where(Reference::title.eq("First title"))
+        .await?
+        .expect("reference should have been stored");
+    let original_path = reference.original_path.clone();
+    let thumbnail_path = reference.thumbnail_path.clone();
+    let second_category_id = second_category.id.to_string();
+    let second_tag_id = second_tag.id.to_string();
+
+    app.put(format!("/admin/references/{}", reference.id))
+        .acting_as(&user)
+        .form([
+            ("title", "Updated title"),
+            ("description", "Updated notes from the source."),
+            ("category_ids[]", second_category_id.as_str()),
+            ("tag_ids[]", second_tag_id.as_str()),
+        ])
+        .await
+        .assert_redirect_to(format!("/admin/references/{}", reference.id));
+
+    reference.refresh().await?;
+    assert_eq!(reference.title, "Updated title");
+    assert_eq!(reference.description.as_deref(), Some("Updated notes from the source."));
+    app.assert_database_missing(
+        "reference_category",
+        json!({
+            "reference_id": reference.id,
+            "category_id": first_category.id,
+        }),
+    )
+    .await;
+    app.assert_database_has(
+        "reference_category",
+        json!({
+            "reference_id": reference.id,
+            "category_id": second_category.id,
+        }),
+    )
+    .await;
+    app.assert_database_missing(
+        "reference_tag",
+        json!({
+            "reference_id": reference.id,
+            "tag_id": first_tag.id,
+        }),
+    )
+    .await;
+    app.assert_database_has(
+        "reference_tag",
+        json!({
+            "reference_id": reference.id,
+            "tag_id": second_tag.id,
+        }),
+    )
+    .await;
+
+    app.delete(format!("/admin/references/{}", reference.id))
+        .acting_as(&user)
+        .await
+        .assert_redirect_to("/admin");
+    app.assert_database_missing("library_references", json!({ "id": reference.id }))
+        .await;
+    disk.assert_missing(&original_path).await;
+    disk.assert_missing(&thumbnail_path).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn taxonomy_admin_can_create_nested_categories_and_tags(app: Application) -> laravel::Result<()> {
+    let user = admin_user().await?;
+    app.post("/admin/categories")
+        .acting_as(&user)
+        .form([("name", "Design"), ("parent_id", "")])
+        .await
+        .assert_redirect_to("/admin/taxonomy");
+
+    let parent = Category::first_where(Category::slug.eq("design"))
+        .await?
+        .expect("parent category should exist");
+    let parent_id = parent.id.to_string();
+    app.post("/admin/categories")
+        .acting_as(&user)
+        .form([("name", "Guides"), ("parent_id", parent_id.as_str())])
+        .await
+        .assert_redirect_to("/admin/taxonomy");
+
+    let child = Category::first_where(Category::slug.eq("guides"))
+        .await?
+        .expect("child category should exist");
+    assert_eq!(child.parent_id, Some(parent.id));
+
+    app.post("/admin/tags")
+        .acting_as(&user)
+        .form([("name", "Reusable patterns")])
+        .await
+        .assert_redirect_to("/admin/taxonomy");
+    let tag = Tag::first_where(Tag::slug.eq("reusable-patterns"))
+        .await?
+        .expect("tag should exist");
+    assert_eq!(tag.name, "Reusable patterns");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn unsupported_reference_uploads_are_rejected(app: Application) -> laravel::Result<()> {
+    let user = admin_user().await?;
+
+    app.post("/admin/references")
+        .acting_as(&user)
+        .attach("image", Attachment::fake("document.pdf", 8))
+        .form([("title", "Not an image")])
+        .await
+        .assert_invalid(&["image"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn oversized_reference_images_are_rejected(app: Application) -> laravel::Result<()> {
+    let user = admin_user().await?;
+    let image = image::RgbImage::from_fn(2200, 2200, |x, y| {
+        let value = x.wrapping_mul(374_761_393).wrapping_add(y.wrapping_mul(668_265_263));
+        let value = (value ^ (value >> 13)).wrapping_mul(1_274_126_177);
+        let value = value ^ (value >> 16);
+        Rgb([value as u8, (value >> 8) as u8, (value >> 16) as u8])
+    });
+    let mut encoded = Cursor::new(Vec::new());
+    DynamicImage::ImageRgb8(image)
+        .write_to(&mut encoded, ImageFormat::Png)
+        .expect("the test image should encode as PNG");
+    let image_bytes = encoded.into_inner();
+    assert!(image_bytes.len() > 10 * 1024 * 1024);
+
+    app.post("/admin/references")
+        .acting_as(&user)
+        .attach("image", Attachment::from_data(image_bytes, "oversized.png"))
+        .form([("title", "Oversized image")])
+        .await
+        .assert_invalid(&["image"]);
+
+    Ok(())
+}
+
+async fn admin_user() -> laravel::Result<User> {
+    create!(User::factory() {
+        password: "test-password-with-at-least-sixteen-characters",
+    })
+    .await
+}
