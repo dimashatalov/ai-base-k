@@ -13,7 +13,7 @@ Laravel for Rust is currently beta. Keep its crate version pinned in `Cargo.lock
 
 ## Local setup and access
 
-Run the app in WSL with Rust 1.99 or later, Node.js 22.18 or later, a C toolchain for Rust build scripts, a PostgreSQL database with `pgvector`, and the Laravel Rust CLI. `package.json`'s `dev` script starts the web server, queue worker, and Vite together.
+Run the app in WSL with Rust 1.99 or later, Node.js 22.18 or later, a C toolchain for Rust build scripts, a PostgreSQL database with `pgvector`, and the Laravel Rust CLI. `package.json`'s `dev` script starts the web server, queue worker, and Vite together. On this host, the app server can instead run in the configured Rust container so host-side C build tools are not required.
 
 1. Copy the example environment file and generate the app key:
 
@@ -24,14 +24,14 @@ Run the app in WSL with Rust 1.99 or later, Node.js 22.18 or later, a C toolchai
    npm install
    ```
 
-2. The shared WSL PostgreSQL service is managed by `/home/dimash/docker-dev/compose.yaml` and publishes `127.0.0.1:5433` (container port 5432). Start it and check readiness with:
+2. The shared WSL PostgreSQL service remains on `127.0.0.1:5433` for other local projects. Do not run ai-base-k migrations against its shared `dev` database. This host uses a separate PostgreSQL 18 + `pgvector` container, bound only to `127.0.0.1:5434`, with a dedicated `ai_base_k` database, user, and persistent Docker volume. Its local-only definition is `/home/dimash/docker-dev/ai-base-k/compose.yaml`. Start the database and check readiness with:
 
    ```sh
-   docker compose -f /home/dimash/docker-dev/compose.yaml up -d postgres
-   docker exec wsl-dev-postgres-1 pg_isready -h 127.0.0.1 -p 5432
+   docker compose --project-name ai-base-k --env-file /home/dimash/docker-dev/ai-base-k/.env --file /home/dimash/docker-dev/ai-base-k/compose.yaml up -d postgres
+   docker exec ai-base-k-postgres pg_isready -h 127.0.0.1 -p 5434
    ```
 
-   Read-only inspection on 2026-12-28 found that this shared service currently has the `dev` role and `dev` database, no `ai_base_k` database, and no available `vector` extension. WSL port `127.0.0.1:5432` is not listening. Do not run this app's migrations against the shared `dev` database. A dedicated `ai_base_k` database with `pgvector` must be provisioned before app migrations can run. Set `DATABASE_URL` in `.env` to that database on `127.0.0.1:5433`, for example `postgres://dev@127.0.0.1:5433/ai_base_k` if the dedicated database is owned by the `dev` role. Put any required password only in `.env`. For the local WSL edge proxy, set `SERVER_HOST=0.0.0.0` so its Docker container can reach the app on port 8000; keep `APP_URL=http://localhost:8000` for the local app URL.
+   Set `DATABASE_URL` in the ignored `.env` to `postgres://ai_base_k:<local-password>@127.0.0.1:5434/ai_base_k`. The generated password is kept in the mode-600 local files `/home/dimash/docker-dev/ai-base-k/.env` and the project's ignored `.env`; do not copy it into tracked files or reports. Keep `SERVER_HOST=0.0.0.0` so the WSL edge proxy can reach port 8000, and keep `APP_URL=http://localhost:8000` for direct local and MCP use.
 
 3. After the dedicated `ai_base_k` database and `pgvector` are available, migrate and create the first administrator:
 
@@ -42,13 +42,20 @@ Run the app in WSL with Rust 1.99 or later, Node.js 22.18 or later, a C toolchai
 
    `admin:create` prompts for the administrator name, email, and password. Passwords must contain at least 16 characters. The default seeder creates no user, so there is no seeded administrator account. Store the password in a local password manager. The `.env` file holds local application secrets; keep its permissions private and confirm Git ignores it with `git check-ignore -v .env`.
 
-4. Start the app and stop all three development processes with Ctrl+C:
+4. For a native full-stack development session, start the app, queue worker, and Vite with:
 
    ```sh
    npm run dev
    ```
 
-   Keep `APP_URL=http://localhost:8000` for MCP and direct local use. Stop the app, queue worker, and Vite together with Ctrl+C. The PostgreSQL service is shared by other local projects; stop it with `docker compose -f /home/dimash/docker-dev/compose.yaml stop postgres` only when no other project needs it.
+   On this host, the backend can be started and stopped independently through the local Compose service:
+
+   ```sh
+   docker compose --project-name ai-base-k --env-file /home/dimash/docker-dev/ai-base-k/.env --file /home/dimash/docker-dev/ai-base-k/compose.yaml up -d app
+   docker compose --project-name ai-base-k --env-file /home/dimash/docker-dev/ai-base-k/.env --file /home/dimash/docker-dev/ai-base-k/compose.yaml stop app
+   ```
+
+   The frontend assets are served from `public/build`; run `npm run build` after frontend changes. Keep `APP_URL=http://localhost:8000` for MCP and direct local use. Do not stop the separate shared PostgreSQL service as part of this app's lifecycle.
 
 ### MCP connection
 
@@ -56,7 +63,7 @@ The Streamable HTTP endpoint is `/api/mcp`. Configure the local MCP client to co
 
 Semantic indexing uses the Laravel AI embeddings provider with a 1536-dimension vector column. The example selects `AI_EMBEDDINGS_PROVIDER=openai` and `text-embedding-3-small`; put the provider key in the ignored local `.env`. Without a working embeddings provider, exact text and metadata search remain available, while semantic indexing reports unavailable. The vector table is separate from the canonical reference records.
 
-On this WSL host, Windows resolves `aibasek.local` to `127.0.0.1`. A host-specific nginx edge vhost at `/home/dimash/docker-dev/nginx/edge.conf` forwards it to WSL port 8000; a hostname certificate and its revocation list are under `/home/dimash/docker-dev/certs/`. Windows normal TLS validation and the HTTP-to-HTTPS redirect pass. No app process currently listens on port 8000, so `/`, `/login`, and `/admin` return HTTP 502; app identity, login, and unauthenticated `/admin` behavior remain unverified. The Windows root store trusts the local development CA; the WSL system CA bundle does not yet include it. Project Manager will route [QA #6](https://github.com/dimashatalov/ai-base-k/issues/6) for an independent retest after a runnable app and database are available. The public Cloudflare tunnel remains user-configured.
+On this WSL host, Windows resolves `aibasek.local` to `127.0.0.1`. The exact-name nginx edge vhosts in `/home/dimash/docker-dev/nginx/edge.conf` forward only this hostname to WSL port 8000; the existing catch-all, dsbooking, and n8n vhosts remain separate. The `aibasek.local` certificate and CRL are under `/home/dimash/docker-dev/certs/`. On 2026-12-28, `nginx -t` passed; Windows `curl.exe` default validation reported `ssl_verify=0`; HTTP `/login` redirected to HTTPS; `/` identified the app with title `ai-base-k`, `/login` returned 200, and unauthenticated `/admin` redirected to `https://aibasek.local/login`. The CRL endpoint returned 200 with `application/pkix-crl`. WSL system `curl` still does not trust the local development CA (verify result 20); use the Windows client for normal TLS validation. Project Manager will route [QA #6](https://github.com/dimashatalov/ai-base-k/issues/6) for independent read-only retesting. The public Cloudflare tunnel remains user-configured.
 
 The repository ignores `.env`; confirm locally with `git check-ignore -v .env`. Do not put credentials in this README, tracked files, GitHub issues, or Project cards.
 
