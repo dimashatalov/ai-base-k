@@ -156,7 +156,7 @@ export default function LibraryIndex({ categories, filters, references, tags, us
                                 <p className="text-sm font-medium text-muted">A catalogue for ideas worth keeping</p>
                                 <h1
                                     id="page-title"
-                                    className="mt-2 font-serif text-4xl leading-[1.04] tracking-[-0.045em] sm:text-5xl"
+                                    className="mt-2 font-sans text-4xl leading-[1.04] tracking-[-0.045em] sm:text-5xl"
                                 >
                                     Reference library
                                 </h1>

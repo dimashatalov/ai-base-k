@@ -201,7 +201,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                 ← {reference ? 'Back to reference' : 'Back to library'}
                             </Link>
                             <p className="mt-5 text-xs font-semibold tracking-[0.18em] text-muted">REFERENCE DETAILS</p>
-                            <h1 className="mt-2 break-words font-serif text-4xl tracking-[-0.045em] sm:text-5xl">
+                            <h1 className="mt-2 break-words font-sans text-4xl tracking-[-0.045em] sm:text-5xl">
                                 {mode === 'create' ? 'Add a reference' : 'Edit reference'}
                             </h1>
                             {reference && <p className="mt-2 break-words text-sm text-muted">{reference.title}</p>}

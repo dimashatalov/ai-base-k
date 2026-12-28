@@ -75,7 +75,7 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                             <p className="mt-5 text-xs font-semibold tracking-[0.18em] text-muted">
                                 LIBRARY ORGANIZATION
                             </p>
-                            <h1 className="mt-2 break-words font-serif text-4xl tracking-[-0.045em] sm:text-5xl">
+                            <h1 className="mt-2 break-words font-sans text-4xl tracking-[-0.045em] sm:text-5xl">
                                 Categories and tags
                             </h1>
                             <p className="mt-4 max-w-2xl text-sm leading-6 text-muted">

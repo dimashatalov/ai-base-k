@@ -85,7 +85,7 @@ export default function ReferenceShow({ reference, user }: Props) {
                                 <p className="mt-5 text-xs font-semibold tracking-[0.18em] text-muted">
                                     SAVED REFERENCE
                                 </p>
-                                <h1 className="mt-2 max-w-3xl break-words font-serif text-4xl tracking-[-0.045em] sm:text-5xl">
+                                <h1 className="mt-2 max-w-3xl break-words font-sans text-4xl tracking-[-0.045em] sm:text-5xl">
                                     {reference.title}
                                 </h1>
                             </div>

@@ -25,7 +25,7 @@ export default function Login() {
                             <p className="mb-5 text-xs font-semibold tracking-[0.22em] text-[#c8c9c1]">
                                 A PRIVATE REFERENCE LIBRARY
                             </p>
-                            <h1 className="font-serif text-5xl leading-[1.02] tracking-[-0.045em] sm:text-6xl">
+                            <h1 className="font-sans text-5xl leading-[1.02] tracking-[-0.045em] sm:text-6xl">
                                 Keep good ideas close.
                             </h1>
                             <p className="mt-6 max-w-md text-base leading-7 text-[#c8c9c1]">
@@ -100,7 +100,7 @@ export default function Login() {
 
                             <p className="mt-7 border-t border-line pt-5 text-xs leading-5 text-muted">
                                 Need an administrator account? Run{' '}
-                                <code className="rounded bg-paper px-1.5 py-0.5 font-mono">laravel admin:create</code>{' '}
+                                <code className="rounded bg-paper px-1.5 py-0.5 font-sans">laravel admin:create</code>{' '}
                                 on the app host.
                             </p>
                         </div>
