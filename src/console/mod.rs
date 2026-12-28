@@ -1,5 +1,6 @@
 mod admin;
 mod inspire;
+mod reindex_reference_embeddings;
 
 use laravel::schedule::{self, Schedule};
 

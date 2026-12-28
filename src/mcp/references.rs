@@ -69,7 +69,7 @@ pub(crate) async fn search(arguments: Value) -> Result<Value, String> {
     };
 
     if semantic && !query.trim().is_empty() {
-        let query_embedding = match ai::embed(query.trim())
+        let query_embedding = match ai::embed(format!("search_query: {}", query.trim()))
             .dimensions(reference_embeddings::EMBEDDING_DIMENSIONS)
             .for_query()
             .await
@@ -80,7 +80,7 @@ pub(crate) async fn search(arguments: Value) -> Result<Value, String> {
                 return Ok(json!({
                     "results": results,
                     "semantic_status": semantic_status,
-                    "semantic_note": "Configure an embedding provider and API key to enable semantic search."
+                    "semantic_note": "Configure a reachable embedding provider and model to enable semantic search."
                 }));
             }
         };

@@ -4,7 +4,7 @@ use laravel::model::create;
 
 use crate::models::{Category, Reference, ReferenceEmbedding};
 
-pub(crate) const EMBEDDING_DIMENSIONS: u32 = 1536;
+pub(crate) const EMBEDDING_DIMENSIONS: u32 = 768;
 
 pub(crate) async fn sync(reference_id: i64) -> laravel::Result<()> {
     let reference = Reference::query()
@@ -22,7 +22,7 @@ pub(crate) async fn sync(reference_id: i64) -> laravel::Result<()> {
         existing.delete().await?;
     }
 
-    let response = ai::embed(&content)
+    let response = ai::embed(format!("search_document: {content}"))
         .dimensions(EMBEDDING_DIMENSIONS)
         .for_document()
         .await?;

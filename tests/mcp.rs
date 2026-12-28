@@ -85,7 +85,7 @@ async fn mcp_rejects_untrusted_origins_and_unknown_tools(app: Application) {
 #[laravel::test(app = authenticated_app)]
 async fn mcp_creates_searches_reads_and_deletes_original_references(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
-    let embeddings = ai::fake_embeddings().reply_with(|_| vec![ai::fake_embedding(1536)]);
+    let embeddings = ai::fake_embeddings().reply_with(|_| vec![ai::fake_embedding(768)]);
     let image_base64 = encoded_png();
 
     app.post("/api/mcp")
@@ -257,6 +257,12 @@ async fn mcp_creates_searches_reads_and_deletes_original_references(app: Applica
         .await
         .assert_ok()
         .assert_json_path("result.structuredContent.results.0.match", "semantic");
+    embeddings.assert_generated(|request| {
+        request.contains("search_document: Quiet editorial landing page") && request.dimensions == Some(768)
+    });
+    embeddings.assert_generated(|request| {
+        request.contains("search_query: a phrase absent from reference text") && request.dimensions == Some(768)
+    });
     embeddings.assert_generated_times(4);
 
     app.get(format!("/api/mcp/references/{}/image", reference.id))
