@@ -40,12 +40,16 @@ interface Props {
 
 export default function ReferenceShow({ reference, user }: Props) {
     const deleteTrigger = useRef<HTMLButtonElement>(null);
+    const deleteRequestPending = useRef(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState('');
     const [imageFailed, setImageFailed] = useState(false);
 
     function deleteReference() {
+        if (deleteRequestPending.current) return;
+
+        deleteRequestPending.current = true;
         setDeleting(true);
         setDeleteError('');
         router.delete(`/admin/references/${reference.id}`, {
@@ -53,7 +57,14 @@ export default function ReferenceShow({ reference, user }: Props) {
             onError: () => setDeleteError('The reference could not be deleted. Try again.'),
             onHttpException: () =>
                 setDeleteError('The reference could not be deleted. Try again when the service is available.'),
-            onFinish: () => setDeleting(false),
+            onNetworkError: () =>
+                setDeleteError(
+                    'The request failed before the reference could be deleted. Check your connection and try again.',
+                ),
+            onFinish: () => {
+                deleteRequestPending.current = false;
+                setDeleting(false);
+            },
         });
     }
 
