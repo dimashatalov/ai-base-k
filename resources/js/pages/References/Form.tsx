@@ -123,6 +123,16 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
         );
     }
 
+    function clearRejectedReplacement() {
+        if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
+        objectUrl.current = null;
+        if (fileInput.current) fileInput.current.value = '';
+        setPreviewUrl(reference?.original_url ?? null);
+        setImageError('');
+        setUploadStatus('');
+        form.setData('image', null);
+    }
+
     function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
         const imageItem = Array.from(event.clipboardData.items).find((item) => item.type.startsWith('image/'));
         const file = imageItem?.getAsFile() ?? event.clipboardData.files.item(0);
@@ -167,6 +177,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
             forceFormData: true,
             onSuccess: () => setSubmitError(''),
             onError: (errors: typeof form.errors) => {
+                if (mode === 'edit' && errors.image) clearRejectedReplacement();
                 setSubmitError('The reference could not be saved. Review the fields and try again.');
                 focusFirstInvalid(errors);
             },
