@@ -1,4 +1,4 @@
-use app::models::{User, UserRole, PRIMARY_ADMIN_EMAIL};
+use app::models::{PRIMARY_ADMIN_EMAIL, User, UserRole};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 
@@ -202,7 +202,11 @@ async fn primary_and_last_administrator_cannot_be_demoted_or_deleted(app: Applic
     })
     .await?;
     let mut primary = primary;
-    update!(primary { role: UserRole::User.as_str(), is_primary_admin: false }).await?;
+    update!(primary {
+        role: UserRole::User.as_str(),
+        is_primary_admin: false
+    })
+    .await?;
 
     app.delete(format!("/admin/users/{}", solo_admin.id))
         .acting_as(&solo_admin)
@@ -220,6 +224,27 @@ async fn primary_and_last_administrator_cannot_be_demoted_or_deleted(app: Applic
         ])
         .await
         .assert_redirect_back_with_errors(&["role"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn users_referenced_by_project_data_cannot_be_deleted(app: Application) -> laravel::Result<()> {
+    let administrator = primary_admin().await?;
+    let project_owner = User::factory().create().await?;
+    app.post("/admin/projects")
+        .acting_as(&project_owner)
+        .from("/admin/projects/create")
+        .form([("name", "Owned project")])
+        .await
+        .assert_redirect();
+
+    app.delete(format!("/admin/users/{}", project_owner.id))
+        .acting_as(&administrator)
+        .from("/admin/users")
+        .await
+        .assert_redirect_back_with_errors(&["user"]);
+    assert!(User::find_or_fail(project_owner.id).await.is_ok());
 
     Ok(())
 }

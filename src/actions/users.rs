@@ -2,7 +2,10 @@ use laravel::db;
 use laravel::model::{create, update};
 use laravel::validation::invalid;
 
-use crate::models::{PRIMARY_ADMIN_EMAIL, User, UserRole};
+use crate::models::{
+    PRIMARY_ADMIN_EMAIL, Project, ProjectContextCard, ProjectInvitation, ProjectMember, ProjectTask,
+    ProjectTaskAttachment, ProjectTaskComment, User, UserRole,
+};
 
 pub async fn create_user(
     name: String,
@@ -36,12 +39,7 @@ pub async fn create_user(
     .await
 }
 
-pub async fn update_user(
-    user_id: u64,
-    name: String,
-    email: String,
-    role: UserRole,
-) -> laravel::Result<()> {
+pub async fn update_user(user_id: u64, name: String, email: String, role: UserRole) -> laravel::Result<()> {
     db::transaction(async |_| {
         let administrators = lock_administrators().await?;
         let mut user = User::query()
@@ -104,11 +102,49 @@ pub async fn delete_user(user_id: u64) -> laravel::Result<()> {
         if user.is_administrator() && administrators.len() <= 1 {
             invalid!(user => "Promote another user to Administrator before deleting the last administrator.");
         }
+        if project_data_exists(user_id).await? {
+            invalid!(user => "Remove this user from project access and content before deleting the workspace account.");
+        }
 
         user.delete().await?;
         Ok(())
     })
     .await
+}
+
+async fn project_data_exists(user_id: u64) -> laravel::Result<bool> {
+    Ok(Project::query()
+        .filter(Project::created_by.eq(user_id))
+        .exists()
+        .await?
+        || ProjectMember::query()
+            .filter(ProjectMember::user_id.eq(user_id))
+            .exists()
+            .await?
+        || ProjectInvitation::query()
+            .filter(ProjectInvitation::invited_by.eq(user_id))
+            .exists()
+            .await?
+        || ProjectContextCard::query()
+            .filter(ProjectContextCard::created_by.eq(user_id) | ProjectContextCard::edited_by.eq(user_id))
+            .exists()
+            .await?
+        || ProjectTask::query()
+            .filter(
+                ProjectTask::created_by.eq(user_id)
+                    | ProjectTask::edited_by.eq(user_id)
+                    | ProjectTask::assigned_to.eq(user_id),
+            )
+            .exists()
+            .await?
+        || ProjectTaskComment::query()
+            .filter(ProjectTaskComment::author_id.eq(user_id))
+            .exists()
+            .await?
+        || ProjectTaskAttachment::query()
+            .filter(ProjectTaskAttachment::uploaded_by.eq(user_id))
+            .exists()
+            .await?)
 }
 
 async fn lock_administrators() -> laravel::Result<Vec<User>> {

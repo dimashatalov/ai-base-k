@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, installation, library, references, taxonomy, users};
+use crate::http::handlers::{auth, installation, library, projects, references, taxonomy, users};
 
 pub fn routes(route: &mut Router) {
     route.get("/", installation::root);
@@ -39,6 +39,86 @@ pub fn routes(route: &mut Router) {
         route.put("/admin/users/{user}", users::update);
         route.put("/admin/users/{user}/password", users::update_password);
         route.delete("/admin/users/{user}", users::destroy);
+        route.get("/admin/projects", projects::index);
+        route.get("/admin/projects/create", projects::create);
+        route.post("/admin/projects", projects::store);
+        route.get("/admin/projects/{project}", projects::show);
+        route.get("/admin/projects/{project}/settings", projects::settings);
+        route.post("/admin/projects/{project}/invitations", projects::invite);
+        route.post(
+            "/admin/projects/{project}/invitations/{invitation}/resend",
+            projects::resend_invitation,
+        );
+        route.delete(
+            "/admin/projects/{project}/invitations/{invitation}",
+            projects::revoke_invitation,
+        );
+        route.post(
+            "/admin/projects/{project}/members/{member}/role",
+            projects::change_member_role,
+        );
+        route.delete("/admin/projects/{project}/members/{member}", projects::remove_member);
+        route.post("/admin/projects/{project}/context", projects::store_context);
+        route.put("/admin/projects/{project}/context/{card}", projects::update_context);
+        route.delete("/admin/projects/{project}/context/{card}", projects::archive_context);
+        route.post(
+            "/admin/projects/{project}/context/{card}/attachments",
+            projects::store_context_attachment,
+        );
+        route.get(
+            "/admin/projects/{project}/context/{card}/attachments/{attachment}",
+            projects::context_attachment,
+        );
+        route.get(
+            "/admin/projects/{project}/context/{card}/attachments/{attachment}/preview",
+            projects::context_attachment_preview,
+        );
+        route.delete(
+            "/admin/projects/{project}/context/{card}/attachments/{attachment}",
+            projects::destroy_context_attachment,
+        );
+        route.post("/admin/projects/{project}/columns", projects::store_column);
+        route.put("/admin/projects/{project}/columns/{column}", projects::update_column);
+        route.post(
+            "/admin/projects/{project}/columns/{column}/position",
+            projects::move_column,
+        );
+        route.delete("/admin/projects/{project}/columns/{column}", projects::archive_column);
+        route.post("/admin/projects/{project}/tasks", projects::store_task);
+        route.get("/admin/projects/{project}/tasks/{task}", projects::show_task);
+        route.put("/admin/projects/{project}/tasks/{task}", projects::update_task);
+        route.post("/admin/projects/{project}/tasks/{task}/move", projects::move_task);
+        route.delete("/admin/projects/{project}/tasks/{task}", projects::destroy_task);
+        route.post(
+            "/admin/projects/{project}/tasks/{task}/comments",
+            projects::store_comment,
+        );
+        route.put(
+            "/admin/projects/{project}/tasks/{task}/comments/{comment}",
+            projects::update_comment,
+        );
+        route.delete(
+            "/admin/projects/{project}/tasks/{task}/comments/{comment}",
+            projects::destroy_comment,
+        );
+        route.post(
+            "/admin/projects/{project}/tasks/{task}/attachments",
+            projects::store_attachment,
+        );
+        route.get(
+            "/admin/projects/{project}/tasks/{task}/attachments/{attachment}",
+            projects::attachment,
+        );
+        route.get(
+            "/admin/projects/{project}/tasks/{task}/attachments/{attachment}/preview",
+            projects::attachment_preview,
+        );
+        route.delete(
+            "/admin/projects/{project}/tasks/{task}/attachments/{attachment}",
+            projects::destroy_attachment,
+        );
+        route.get("/project-invitations/{token}", projects::show_invitation);
+        route.post("/project-invitations/{token}", projects::accept_invitation);
         route.post("/logout", auth::logout);
     });
 
