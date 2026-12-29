@@ -1,6 +1,6 @@
 use app::models::{PRIMARY_ADMIN_EMAIL, User, UserRole};
 use laravel::testing::prelude::*;
-use laravel::{ai, storage};
+use laravel::{ai, db, storage};
 
 #[laravel::test]
 async fn installation_creates_only_the_designated_first_administrator(app: Application) -> laravel::Result<()> {
@@ -83,6 +83,55 @@ async fn installation_rejects_an_email_outside_the_primary_administrator_policy(
         .await
         .assert_redirect_back_with_errors(&["email"]);
     embeddings.assert_generated_times(1);
+}
+
+#[laravel::test]
+async fn installation_store_failure_redirects_with_a_safe_retry_error(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let embeddings = ai::fake_embeddings();
+
+    db::query!(
+        r#"CREATE OR REPLACE FUNCTION test_reject_installation_admin()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $$ BEGIN RAISE EXCEPTION 'sensitive database failure'; END; $$"#
+    )
+    .statement()
+    .await?;
+    db::query!(
+        "CREATE TRIGGER test_reject_installation_admin BEFORE INSERT ON users FOR EACH ROW EXECUTE FUNCTION test_reject_installation_admin()"
+    )
+    .statement()
+    .await?;
+
+    app.post("/install")
+        .from("/install")
+        .form([
+            ("email", PRIMARY_ADMIN_EMAIL),
+            ("email_confirmation", PRIMARY_ADMIN_EMAIL),
+            ("password", "a-test-password-with-at-least-sixteen-characters"),
+            (
+                "password_confirmation",
+                "a-test-password-with-at-least-sixteen-characters",
+            ),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["installation"])
+        .assert_invalid_messages(&[(
+            "installation",
+            "Installation could not be completed. Review the readiness checks and try again after the required services recover. Passwords were cleared; enter them again before retrying.",
+        )]);
+
+    assert_eq!(
+        User::query()
+            .filter(User::role.eq(UserRole::Administrator.as_str()))
+            .count()
+            .await?,
+        0
+    );
+    embeddings.assert_generated_times(1);
+
+    Ok(())
 }
 
 #[laravel::test]

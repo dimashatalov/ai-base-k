@@ -10,6 +10,8 @@ use serde::Serialize;
 
 use crate::models::{PRIMARY_ADMIN_EMAIL, User, UserRole};
 
+const INSTALLATION_FAILURE_MESSAGE: &str = "Installation could not be completed. Review the readiness checks and try again after the required services recover. Passwords were cleared; enter them again before retrying.";
+
 #[derive(Serialize)]
 struct ReadinessCheck {
     key: &'static str,
@@ -74,13 +76,16 @@ pub async fn show() -> laravel::Result<Response> {
 }
 
 pub async fn store(Valid(input): Valid<InstallInput>) -> laravel::Result<Redirect> {
-    if installed().await? {
-        return Ok(Redirect::to("/login"));
+    match installed().await {
+        Ok(true) => return Ok(Redirect::to("/login")),
+        Ok(false) => {}
+        Err(error) => return installation_failure(error),
     }
     let readiness = check_readiness().await;
     if !readiness.can_install {
         invalid!(installation => "Required database, schema, and image storage checks must be ready before installation.");
     }
+
     let email = input.email.trim().to_lowercase();
     let confirmation = input.email_confirmation.trim().to_lowercase();
     if email != PRIMARY_ADMIN_EMAIL {
@@ -92,7 +97,7 @@ pub async fn store(Valid(input): Valid<InstallInput>) -> laravel::Result<Redirec
 
     let email = email;
     let password = input.password;
-    db::transaction(async |_| {
+    if let Err(error) = db::transaction(async |_| {
         let administrators = User::query()
             .filter(User::role.eq(UserRole::Administrator.as_str()))
             .order_by(User::id)
@@ -114,9 +119,17 @@ pub async fn store(Valid(input): Valid<InstallInput>) -> laravel::Result<Redirec
         .await?;
         Ok(())
     })
-    .await?;
+    .await
+    {
+        return installation_failure(error);
+    }
 
     Ok(Redirect::to("/login"))
+}
+
+fn installation_failure<T>(error: laravel::Error) -> laravel::Result<T> {
+    laravel::report(error);
+    invalid!(installation => INSTALLATION_FAILURE_MESSAGE);
 }
 
 async fn installed() -> laravel::Result<bool> {
