@@ -1,10 +1,15 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, library, references, taxonomy, users};
+use crate::http::handlers::{auth, installation, library, references, taxonomy, users};
 
 pub fn routes(route: &mut Router) {
-    route.get("/", async || Redirect::to("/admin"));
+    route.get("/", installation::root);
+    route.get("/install", installation::show);
+    route
+        .post("/install", installation::store)
+        .middleware(Throttle::per_minute(5).bucket("initial-install"));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth::show_login);
