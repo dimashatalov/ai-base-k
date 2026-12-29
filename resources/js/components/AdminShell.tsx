@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 interface AdminShellProps {
@@ -11,16 +11,31 @@ interface AdminShellProps {
 
 export function AdminShell({ children, current, user }: AdminShellProps) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const menuTriggerRef = useRef<HTMLButtonElement>(null);
+
+    const closeMenu = () => {
+        setMenuOpen(false);
+        window.requestAnimationFrame(() => menuTriggerRef.current?.focus());
+    };
+
+    const handleMenuOpenChange = (open: boolean) => {
+        setMenuOpen(open);
+
+        if (!open) {
+            window.requestAnimationFrame(() => menuTriggerRef.current?.focus());
+        }
+    };
 
     return (
         <div className="min-h-screen bg-paper text-ink">
             <header className="sticky top-0 z-30 border-b border-line bg-surface md:hidden">
                 <div className="page-container flex min-h-16 items-center justify-between gap-4 py-3">
                     <Brand />
-                    <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
+                    <Dialog.Root open={menuOpen} onOpenChange={handleMenuOpenChange}>
                         <Dialog.Trigger
                             aria-label="Open navigation menu"
                             className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink hover:bg-neutral-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                            ref={menuTriggerRef}
                         >
                             <span aria-hidden="true" className="text-lg leading-none">
                                 ☰
@@ -29,7 +44,19 @@ export function AdminShell({ children, current, user }: AdminShellProps) {
                         </Dialog.Trigger>
                         <Dialog.Portal>
                             <Dialog.Backdrop className="fixed inset-0 z-40 bg-ink/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
-                            <Dialog.Popup className="fixed inset-y-0 right-0 z-50 flex w-[min(21rem,88vw)] flex-col border-l border-line bg-surface p-5 text-ink shadow-2xl transition-transform duration-200 data-ending-style:translate-x-full data-starting-style:translate-x-full motion-reduce:transition-none">
+                            <Dialog.Popup
+                                className="fixed inset-y-0 right-0 z-50 flex w-[min(21rem,88vw)] flex-col border-l border-line bg-surface p-5 text-ink shadow-2xl transition-transform duration-200 data-ending-style:translate-x-full data-starting-style:translate-x-full motion-reduce:transition-none"
+                                finalFocus={menuTriggerRef}
+                                onKeyDown={(event) => {
+                                    if (event.key !== 'Escape') {
+                                        return;
+                                    }
+
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    closeMenu();
+                                }}
+                            >
                                 <div className="flex items-center justify-between gap-4 border-b border-line pb-5">
                                     <div>
                                         <Dialog.Title className="text-base font-semibold">Navigation</Dialog.Title>
@@ -45,7 +72,7 @@ export function AdminShell({ children, current, user }: AdminShellProps) {
                                     </Dialog.Close>
                                 </div>
                                 <nav aria-label="Primary navigation" className="mt-5 grid gap-2">
-                                    <NavigationLinks current={current} onNavigate={() => setMenuOpen(false)} />
+                                    <NavigationLinks current={current} onNavigate={closeMenu} />
                                 </nav>
                                 <div className="mt-auto border-t border-line pt-5">
                                     <p className="break-words text-sm font-medium">{user}</p>
