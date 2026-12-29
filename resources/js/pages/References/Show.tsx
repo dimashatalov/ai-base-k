@@ -72,8 +72,8 @@ export default function ReferenceShow({ reference, user }: Props) {
         <>
             <Head title={reference.title} />
             <AdminShell current="reference" user={user}>
-                <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
-                    <article className="mx-auto max-w-6xl">
+                <main className="min-w-0 py-8 lg:py-10">
+                    <article className="page-container">
                         <header className="flex min-w-0 flex-col items-start gap-5 sm:flex-row sm:items-end sm:justify-between">
                             <div className="min-w-0">
                                 <Link
@@ -91,13 +91,13 @@ export default function ReferenceShow({ reference, user }: Props) {
                             </div>
                             <div className="flex w-full flex-wrap gap-3 sm:w-auto sm:shrink-0">
                                 <Link
-                                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-[#343630] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:flex-none"
+                                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-info px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1d4968] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info sm:flex-none"
                                     href={`/admin/references/${reference.id}/edit`}
                                 >
                                     Edit reference
                                 </Link>
                                 <button
-                                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-red-300 bg-surface px-4 py-2.5 text-sm font-medium text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 sm:flex-none"
+                                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border border-danger/45 bg-danger-soft px-4 py-2.5 text-sm font-semibold text-danger hover:bg-[#fbe6e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger sm:flex-none"
                                     onClick={() => {
                                         setDeleteError('');
                                         setDeleteOpen(true);
@@ -112,7 +112,7 @@ export default function ReferenceShow({ reference, user }: Props) {
 
                         <div className="mt-8 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)] lg:gap-8">
                             <section
-                                className="min-w-0 overflow-hidden rounded-2xl border border-line bg-[#eeede8] p-3"
+                                className="min-w-0 overflow-hidden rounded-2xl border border-line bg-neutral-soft p-3"
                                 aria-label="Original screenshot"
                             >
                                 {imageFailed ? (
@@ -124,14 +124,14 @@ export default function ReferenceShow({ reference, user }: Props) {
                                             </p>
                                             <div className="mt-4 flex flex-wrap justify-center gap-3">
                                                 <button
-                                                    className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-[#f7f6f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                                    className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 text-sm font-medium hover:bg-neutral-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                                     onClick={() => setImageFailed(false)}
                                                     type="button"
                                                 >
                                                     Retry image
                                                 </button>
                                                 <a
-                                                    className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-[#343630] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                                    className="inline-flex min-h-11 items-center rounded-lg bg-info px-4 py-2 text-sm font-semibold text-white hover:bg-[#1d4968] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info"
                                                     download
                                                     href={reference.original_url}
                                                 >

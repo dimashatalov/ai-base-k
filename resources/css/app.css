@@ -18,6 +18,15 @@
     --color-control-line: #888981;
     --color-accent: #363832;
     --color-accent-soft: #e8e7e1;
+    --color-info: #275b80;
+    --color-info-soft: #e8f0f5;
+    --color-success: #245c40;
+    --color-success-soft: #e8f3eb;
+    --color-warning: #744900;
+    --color-warning-soft: #fff3d8;
+    --color-danger: #8d2925;
+    --color-danger-soft: #fcedeb;
+    --color-neutral-soft: #eeede8;
 }
 
 html {
@@ -47,8 +56,19 @@ input {
 }
 
 @layer components {
+    .page-container {
+        width: min(calc(100% - 2.5rem), 80rem);
+        margin-inline: auto;
+    }
+
     .form-control {
         @apply block w-full rounded-lg border border-control-line bg-white px-3 py-2.5 text-sm text-ink shadow-sm outline-none transition placeholder:text-muted focus:border-[#777970] focus:ring-2 focus:ring-[#777970]/20;
+    }
+}
+
+@media (min-width: 640px) {
+    .page-container {
+        width: min(calc(100% - 4rem), 80rem);
     }
 }
 

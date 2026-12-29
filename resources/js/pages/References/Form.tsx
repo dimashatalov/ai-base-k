@@ -191,8 +191,8 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
         <>
             <Head title={mode === 'create' ? 'Add a reference' : `Edit ${reference?.title ?? 'reference'}`} />
             <AdminShell current="reference" user={user}>
-                <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
-                    <div className="mx-auto max-w-6xl">
+                <main className="min-w-0 py-8 lg:py-10">
+                    <div className="page-container">
                         <header>
                             <Link
                                 className="inline-flex min-h-11 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -209,7 +209,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
 
                         {submitError && (
                             <div
-                                className="mt-6 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
+                                className="mt-6 rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
                                 ref={requestError}
                                 role="alert"
                                 tabIndex={-1}
@@ -219,7 +219,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                         )}
                         {errors.length > 1 && (
                             <div
-                                className="mt-6 rounded-xl border border-red-300 bg-red-50 px-4 py-4 text-sm text-red-900"
+                                className="mt-6 rounded-xl border border-danger/30 bg-danger-soft px-4 py-4 text-sm text-danger"
                                 ref={errorSummary}
                                 role="alert"
                                 tabIndex={-1}
@@ -474,7 +474,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                     <div
                                         aria-describedby="reference-image-instructions"
                                         aria-label="Image preview and clipboard paste area"
-                                        className="mt-5 min-w-0 rounded-xl border border-dashed border-[#aaa99f] bg-[#f7f6f2] p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                        className="mt-5 min-w-0 rounded-xl border border-dashed border-control-line bg-neutral-soft p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                         onPaste={handlePaste}
                                         role="group"
                                         tabIndex={0}
@@ -490,7 +490,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                                 src={previewUrl}
                                             />
                                         ) : (
-                                            <div className="grid min-h-48 place-items-center rounded-lg bg-[#eeede8] px-5 text-center text-sm text-muted">
+                                            <div className="grid min-h-48 place-items-center rounded-lg bg-paper px-5 text-center text-sm text-muted">
                                                 Paste an image here or choose a file below.
                                             </div>
                                         )}
@@ -506,7 +506,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
 
                                     <label className="mt-4 block text-sm font-medium" htmlFor="reference-image">
                                         {mode === 'edit' ? 'Choose replacement image' : 'Choose image'}
-                                        {mode === 'create' && <span className="ml-1 text-red-800">Required</span>}
+                                        {mode === 'create' && <span className="ml-1 text-danger">Required</span>}
                                     </label>
                                     <input
                                         accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff"
@@ -517,7 +517,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                         )}
                                         aria-invalid={Boolean(imageError || form.errors.image)}
                                         aria-required={mode === 'create'}
-                                        className="mt-2 block min-h-11 w-full rounded-lg border border-control-line bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[#eeede8] file:px-3 file:py-2 file:text-xs file:font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                        className="mt-2 block min-h-11 w-full rounded-lg border border-control-line bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-neutral-soft file:px-3 file:py-2 file:text-xs file:font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                         id="reference-image"
                                         name="image"
                                         onChange={(event) => chooseImage(event.currentTarget.files?.[0] ?? null)}
@@ -529,16 +529,16 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                         PNG, JPEG, WebP, GIF, BMP, or TIFF · up to 10 MB
                                     </p>
                                     {(imageError || form.errors.image) && (
-                                        <p
-                                            className="mt-2 text-sm text-red-800"
-                                            id="reference-image-error"
-                                            role="alert"
-                                        >
+                                        <p className="mt-2 text-sm text-danger" id="reference-image-error" role="alert">
                                             {imageError || form.errors.image}
                                         </p>
                                     )}
                                     {uploadStatus && (
-                                        <p className="mt-2 text-sm text-ink" role="status" aria-live="polite">
+                                        <p
+                                            className="mt-2 rounded-lg border border-success/25 bg-success-soft px-3 py-2 text-sm font-medium text-success"
+                                            role="status"
+                                            aria-live="polite"
+                                        >
                                             {uploadStatus}
                                         </p>
                                     )}
@@ -575,7 +575,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
 
                                 <div className="flex flex-wrap gap-3">
                                     <button
-                                        className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-ink px-5 py-3 text-sm font-medium text-white hover:bg-[#343630] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+                                        className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-success px-5 py-3 text-sm font-semibold text-white hover:bg-[#1c4b33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success disabled:cursor-wait disabled:opacity-60 sm:flex-none"
                                         disabled={form.processing}
                                         type="submit"
                                     >
@@ -593,7 +593,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                     </Link>
                                 </div>
                                 {form.processing && (
-                                    <p className="text-sm text-muted" role="status" aria-live="polite">
+                                    <p className="text-sm font-medium text-warning" role="status" aria-live="polite">
                                         Saving reference…
                                     </p>
                                 )}
@@ -625,7 +625,7 @@ function Field({
         <div className="min-w-0">
             <label className="mb-2 block text-sm font-medium" htmlFor={id}>
                 {label}
-                {required && <span className="ml-1 text-red-800">Required</span>}
+                {required && <span className="ml-1 text-danger">Required</span>}
             </label>
             {hint && (
                 <p className="mb-2 text-xs leading-5 text-muted" id={`${id}-hint`}>
@@ -641,7 +641,7 @@ function Field({
 function FieldError({ error, id }: { error?: string; id: string }) {
     if (!error) return null;
     return (
-        <p className="mt-1.5 text-sm text-red-800" id={`${id}-error`} role="alert">
+        <p className="mt-1.5 text-sm text-danger" id={`${id}-error`} role="alert">
             {error}
         </p>
     );

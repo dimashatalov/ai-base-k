@@ -63,8 +63,8 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
         <>
             <Head title="Categories and tags" />
             <AdminShell current="taxonomy" user={user}>
-                <main className="min-w-0 px-5 py-8 sm:px-8 lg:px-12 lg:py-10">
-                    <div className="mx-auto max-w-6xl">
+                <main className="min-w-0 py-8 lg:py-10">
+                    <div className="page-container">
                         <header>
                             <Link
                                 className="inline-flex min-h-11 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -83,7 +83,7 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                             </p>
                         </header>
 
-                        <div className="mt-7 grid min-w-0 gap-6 2xl:grid-cols-2">
+                        <div className="mt-7 grid min-w-0 gap-6 xl:grid-cols-2">
                             <section
                                 className="min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-7"
                                 aria-labelledby="categories-title"
@@ -99,19 +99,19 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                                     </div>
                                     <span
                                         aria-label={`${categories.length} categories`}
-                                        className="shrink-0 rounded-full bg-[#eeede8] px-3 py-1 text-xs text-ink"
+                                        className="shrink-0 rounded-full bg-info-soft px-3 py-1 text-xs font-semibold text-info"
                                     >
                                         {categories.length}
                                     </span>
                                 </div>
 
                                 <form
-                                    className="mt-5 grid min-w-0 gap-3 rounded-xl border border-line bg-[#f7f6f2] p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+                                    className="mt-5 grid min-w-0 gap-3 rounded-xl border border-line bg-neutral-soft p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
                                     onSubmit={createCategory}
                                 >
                                     <div className="min-w-0">
                                         <label className="text-sm font-medium" htmlFor="new-category-name">
-                                            New category <span className="text-red-800">Required</span>
+                                            New category <span className="text-danger">Required</span>
                                         </label>
                                         <input
                                             aria-describedby={
@@ -130,7 +130,7 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                                         />
                                         {categoryForm.errors.name && (
                                             <p
-                                                className="mt-1 text-sm text-red-800"
+                                                className="mt-1 text-sm text-danger"
                                                 id="new-category-name-error"
                                                 role="alert"
                                             >
@@ -167,7 +167,7 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                                         </select>
                                         {categoryForm.errors.parent_id && (
                                             <p
-                                                className="mt-1 text-sm text-red-800"
+                                                className="mt-1 text-sm text-danger"
                                                 id="new-category-parent-error"
                                                 role="alert"
                                             >
@@ -176,12 +176,12 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                                         )}
                                     </div>
                                     {categoryRequestError && (
-                                        <p className="text-sm text-red-800 sm:col-span-2" role="alert">
+                                        <p className="text-sm text-danger sm:col-span-2" role="alert">
                                             {categoryRequestError}
                                         </p>
                                     )}
                                     <button
-                                        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-[#343630] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-60 sm:col-span-2 sm:w-fit"
+                                        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-success px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1c4b33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success disabled:cursor-wait disabled:opacity-60 lg:col-span-2 lg:w-fit"
                                         disabled={categoryForm.processing}
                                         type="submit"
                                     >
@@ -191,7 +191,7 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
 
                                 <div className="mt-5">
                                     {categories.length === 0 ? (
-                                        <p className="rounded-xl bg-[#f7f6f2] px-4 py-5 text-sm leading-6 text-muted">
+                                        <p className="rounded-xl bg-neutral-soft px-4 py-5 text-sm leading-6 text-muted">
                                             Create the first category to start organizing references. The form above is
                                             ready when you are.
                                         </p>
@@ -228,18 +228,18 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                                     </div>
                                     <span
                                         aria-label={`${tags.length} tags`}
-                                        className="shrink-0 rounded-full bg-[#eeede8] px-3 py-1 text-xs text-ink"
+                                        className="shrink-0 rounded-full bg-info-soft px-3 py-1 text-xs font-semibold text-info"
                                     >
                                         {tags.length}
                                     </span>
                                 </div>
                                 <form
-                                    className="mt-5 grid min-w-0 gap-3 rounded-xl border border-line bg-[#f7f6f2] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
+                                    className="mt-5 grid min-w-0 gap-3 rounded-xl border border-line bg-neutral-soft p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
                                     onSubmit={createTag}
                                 >
                                     <div className="min-w-0">
                                         <label className="text-sm font-medium" htmlFor="new-tag-name">
-                                            New tag <span className="text-red-800">Required</span>
+                                            New tag <span className="text-danger">Required</span>
                                         </label>
                                         <input
                                             aria-describedby={tagForm.errors.name ? 'new-tag-name-error' : undefined}
@@ -256,7 +256,7 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                                         />
                                         {tagForm.errors.name && (
                                             <p
-                                                className="mt-1 text-sm text-red-800"
+                                                className="mt-1 text-sm text-danger"
                                                 id="new-tag-name-error"
                                                 role="alert"
                                             >
@@ -265,21 +265,21 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
                                         )}
                                     </div>
                                     <button
-                                        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-[#343630] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-60 sm:w-fit"
+                                        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-success px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1c4b33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success disabled:cursor-wait disabled:opacity-60 sm:w-fit"
                                         disabled={tagForm.processing}
                                         type="submit"
                                     >
                                         {tagForm.processing ? 'Adding…' : 'Add tag'}
                                     </button>
                                     {tagRequestError && (
-                                        <p className="text-sm text-red-800 sm:col-span-2" role="alert">
+                                        <p className="text-sm text-danger sm:col-span-2" role="alert">
                                             {tagRequestError}
                                         </p>
                                     )}
                                 </form>
                                 <div className="mt-5">
                                     {tags.length === 0 ? (
-                                        <p className="rounded-xl bg-[#f7f6f2] px-4 py-5 text-sm leading-6 text-muted">
+                                        <p className="rounded-xl bg-neutral-soft px-4 py-5 text-sm leading-6 text-muted">
                                             Create tags to describe visual styles, components, or ideas. The form above
                                             remains available.
                                         </p>
@@ -347,10 +347,10 @@ function CategoryRow({ category, categories }: { category: Category; categories:
         <>
             <form className="grid min-w-0 gap-3" onSubmit={submit}>
                 <p className="break-words text-xs font-medium text-muted">{category.path}</p>
-                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-3 lg:grid-cols-2">
                     <div className="min-w-0">
                         <label className="text-xs font-medium text-muted" htmlFor={nameId}>
-                            Name <span className="text-red-800">Required</span>
+                            Name <span className="text-danger">Required</span>
                         </label>
                         <input
                             aria-describedby={form.errors.name ? `${nameId}-error` : undefined}
@@ -366,7 +366,7 @@ function CategoryRow({ category, categories }: { category: Category; categories:
                             value={form.data.name}
                         />
                         {form.errors.name && (
-                            <p className="mt-1 text-sm text-red-800" id={`${nameId}-error`} role="alert">
+                            <p className="mt-1 text-sm text-danger" id={`${nameId}-error`} role="alert">
                                 {form.errors.name}
                             </p>
                         )}
@@ -399,27 +399,27 @@ function CategoryRow({ category, categories }: { category: Category; categories:
                                 ))}
                         </select>
                         {form.errors.parent_id && (
-                            <p className="mt-1 text-sm text-red-800" id={`${parentId}-error`} role="alert">
+                            <p className="mt-1 text-sm text-danger" id={`${parentId}-error`} role="alert">
                                 {form.errors.parent_id}
                             </p>
                         )}
                     </div>
                 </div>
                 {saveError && (
-                    <p className="text-sm text-red-800" role="alert">
+                    <p className="text-sm text-danger" role="alert">
                         {saveError}
                     </p>
                 )}
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <button
-                        className="inline-flex min-h-11 items-center rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-[#f7f6f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-60"
+                        className="inline-flex min-h-11 items-center rounded-lg bg-success px-3 py-2 text-sm font-semibold text-white hover:bg-[#1c4b33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success disabled:cursor-wait disabled:opacity-60"
                         disabled={form.processing || !form.isDirty}
                         type="submit"
                     >
                         {form.processing ? 'Saving…' : 'Save category'}
                     </button>
                     <button
-                        className="inline-flex min-h-11 items-center rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-11 items-center rounded-lg border border-danger/45 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger hover:bg-[#fbe6e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={childCount > 0}
                         onClick={() => {
                             setDeleteError('');
@@ -493,7 +493,7 @@ function TagRow({ tag }: { tag: Tag }) {
             <form className="grid min-w-0 gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" onSubmit={submit}>
                 <div className="min-w-0">
                     <label className="text-xs font-medium text-muted" htmlFor={nameId}>
-                        Name <span className="text-red-800">Required</span>
+                        Name <span className="text-danger">Required</span>
                     </label>
                     <input
                         aria-describedby={form.errors.name ? `${nameId}-error` : undefined}
@@ -509,26 +509,26 @@ function TagRow({ tag }: { tag: Tag }) {
                         value={form.data.name}
                     />
                     {form.errors.name && (
-                        <p className="mt-1 text-sm text-red-800" id={`${nameId}-error`} role="alert">
+                        <p className="mt-1 text-sm text-danger" id={`${nameId}-error`} role="alert">
                             {form.errors.name}
                         </p>
                     )}
                     {saveError && (
-                        <p className="mt-1 text-sm text-red-800" role="alert">
+                        <p className="mt-1 text-sm text-danger" role="alert">
                             {saveError}
                         </p>
                     )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <button
-                        className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-line px-3 py-2 text-sm font-medium hover:bg-[#f7f6f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+                        className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-success px-3 py-2 text-sm font-semibold text-white hover:bg-[#1c4b33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success disabled:cursor-wait disabled:opacity-60 sm:flex-none"
                         disabled={form.processing || !form.isDirty}
                         type="submit"
                     >
                         {form.processing ? 'Saving…' : 'Save tag'}
                     </button>
                     <button
-                        className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-red-300 px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 sm:flex-none"
+                        className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-danger/45 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger hover:bg-[#fbe6e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger sm:flex-none"
                         onClick={() => {
                             setDeleteError('');
                             setDeleteOpen(true);

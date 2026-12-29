@@ -51,7 +51,7 @@ export function ConfirmActionDialog({
                     </div>
                     {error && (
                         <p
-                            className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
+                            className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger"
                             role="alert"
                         >
                             {error}
@@ -59,14 +59,14 @@ export function ConfirmActionDialog({
                     )}
                     <div className="flex flex-wrap justify-end gap-3">
                         <AlertDialog.Close
-                            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-[#f7f6f2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-60"
+                            className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-neutral-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-60"
                             disabled={busy}
                             ref={cancelRef}
                         >
                             Cancel
                         </AlertDialog.Close>
                         <button
-                            className="inline-flex min-h-11 items-center rounded-lg bg-red-800 px-4 py-2 text-sm font-semibold text-white hover:bg-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 disabled:cursor-wait disabled:opacity-60"
+                            className="inline-flex min-h-11 items-center rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-white hover:bg-[#701e1b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-wait disabled:opacity-60"
                             disabled={busy}
                             onClick={onConfirm}
                             type="button"
