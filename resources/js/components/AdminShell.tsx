@@ -64,8 +64,7 @@ export function AdminShell({ children, current, user }: AdminShellProps) {
             </header>
 
             <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-line bg-surface px-5 py-7 md:flex">
-                <Brand />
-                <p className="mt-10 px-2 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-muted">Library</p>
+                <p className="px-2 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-muted">Library</p>
                 <nav aria-label="Primary navigation" className="mt-3 grid gap-1.5">
                     <NavigationLinks current={current} />
                 </nav>
@@ -81,7 +80,14 @@ export function AdminShell({ children, current, user }: AdminShellProps) {
                 </div>
             </aside>
 
-            <div className="min-w-0 md:ml-60">{children}</div>
+            <div className="min-w-0 md:ml-60">
+                <header className="hidden border-b border-line bg-surface md:block">
+                    <div className="page-container flex min-h-16 items-center py-3">
+                        <Brand />
+                    </div>
+                </header>
+                {children}
+            </div>
         </div>
     );
 }
