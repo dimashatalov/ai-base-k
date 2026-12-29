@@ -50,7 +50,7 @@ export default function Login() {
                                     </label>
                                     <input
                                         autoComplete="username"
-                                        className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm transition placeholder:text-[#9a9b94] hover:border-[#b6b7b0] focus:border-ink focus:outline-none"
+                                        className="w-full rounded-xl border border-control-line bg-white px-4 py-3 text-sm transition placeholder:text-[#9a9b94] hover:border-[#777970] focus:border-ink focus:outline-none"
                                         id="email"
                                         name="email"
                                         onChange={(event) => form.setData('email', event.target.value)}
@@ -74,7 +74,7 @@ export default function Login() {
                                     </div>
                                     <input
                                         autoComplete="current-password"
-                                        className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm transition placeholder:text-[#9a9b94] hover:border-[#b6b7b0] focus:border-ink focus:outline-none"
+                                        className="w-full rounded-xl border border-control-line bg-white px-4 py-3 text-sm transition placeholder:text-[#9a9b94] hover:border-[#777970] focus:border-ink focus:outline-none"
                                         id="password"
                                         name="password"
                                         onChange={(event) => form.setData('password', event.target.value)}

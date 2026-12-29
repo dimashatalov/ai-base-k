@@ -391,7 +391,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                         <div className="grid gap-2 sm:grid-cols-2">
                                             {categories.map((category) => (
                                                 <label
-                                                    className="flex min-h-11 min-w-0 items-start gap-2 rounded-lg border border-line px-3 py-2.5 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink"
+                                                    className="flex min-h-11 min-w-0 items-start gap-2 rounded-lg border border-control-line px-3 py-2.5 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink"
                                                     key={category.id}
                                                 >
                                                     <input
@@ -434,7 +434,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                         <div className="flex min-w-0 flex-wrap gap-2">
                                             {tags.map((tag) => (
                                                 <label
-                                                    className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-line px-3 py-2 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink"
+                                                    className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-control-line px-3 py-2 text-sm focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink"
                                                     key={tag.id}
                                                 >
                                                     <input
@@ -517,7 +517,7 @@ export default function ReferenceForm({ categories, mode, reference, tags, user 
                                         )}
                                         aria-invalid={Boolean(imageError || form.errors.image)}
                                         aria-required={mode === 'create'}
-                                        className="mt-2 block min-h-11 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[#eeede8] file:px-3 file:py-2 file:text-xs file:font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                        className="mt-2 block min-h-11 w-full rounded-lg border border-control-line bg-white px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[#eeede8] file:px-3 file:py-2 file:text-xs file:font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                         id="reference-image"
                                         name="image"
                                         onChange={(event) => chooseImage(event.currentTarget.files?.[0] ?? null)}
