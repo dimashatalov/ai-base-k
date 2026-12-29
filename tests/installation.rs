@@ -100,17 +100,41 @@ async fn installation_rejects_invalid_email_and_weak_password(app: Application) 
 }
 
 #[laravel::test]
-async fn installation_rejects_email_and_password_confirmation_mismatches(app: Application) {
+async fn installation_rejects_email_confirmation_mismatch_on_confirmation_field(app: Application) {
+    let _disk = storage::fake("local").expect("local storage fake should be available");
+    let embeddings = ai::fake_embeddings();
+
     app.post("/install")
         .from("/install")
         .form([
             ("email", PRIMARY_ADMIN_EMAIL),
             ("email_confirmation", "different@example.test"),
             ("password", "a-test-password-with-at-least-sixteen-characters"),
+            (
+                "password_confirmation",
+                "a-test-password-with-at-least-sixteen-characters",
+            ),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["email_confirmation"])
+        .assert_valid(&["email"])
+        .assert_invalid_messages(&[("email_confirmation", "designated primary administrator email again")]);
+    embeddings.assert_generated_times(1);
+}
+
+#[laravel::test]
+async fn installation_rejects_password_confirmation_mismatch_on_password_field(app: Application) {
+    app.post("/install")
+        .from("/install")
+        .form([
+            ("email", PRIMARY_ADMIN_EMAIL),
+            ("email_confirmation", PRIMARY_ADMIN_EMAIL),
+            ("password", "a-test-password-with-at-least-sixteen-characters"),
             ("password_confirmation", "a-different-password-with-sixteen-chars"),
         ])
         .await
-        .assert_redirect_back_with_errors(&["email", "password"]);
+        .assert_redirect_back_with_errors(&["password"])
+        .assert_valid(&["email", "email_confirmation"]);
 }
 
 #[laravel::test]

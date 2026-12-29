@@ -36,7 +36,7 @@ struct ReadinessResults {
 #[validate(anyone)]
 pub struct InstallInput {
     #[transform(lowercase)]
-    #[validate(required, email, confirmed)]
+    #[validate(required, email)]
     email: String,
     #[transform(lowercase)]
     #[validate(required, email)]
@@ -83,8 +83,11 @@ pub async fn store(Valid(input): Valid<InstallInput>) -> laravel::Result<Redirec
     }
     let email = input.email.trim().to_lowercase();
     let confirmation = input.email_confirmation.trim().to_lowercase();
-    if email != PRIMARY_ADMIN_EMAIL || confirmation != PRIMARY_ADMIN_EMAIL || email != confirmation {
-        invalid!(email => "Use the designated primary administrator email in both email fields.");
+    if email != PRIMARY_ADMIN_EMAIL {
+        invalid!(email => "Use the designated primary administrator email.");
+    }
+    if confirmation != email {
+        invalid!(email_confirmation => "Enter the designated primary administrator email again to confirm it.");
     }
 
     let email = email;
