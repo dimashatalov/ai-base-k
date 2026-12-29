@@ -63,6 +63,7 @@ export default function InstallationIndex({ administrator_email, can_install, ch
                 setRequestError(
                     'Installation could not be completed. Review the readiness checks and try again. Passwords were cleared.',
                 );
+                return false;
             },
         });
     }
