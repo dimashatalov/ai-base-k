@@ -75,7 +75,7 @@ export default function ReferenceShow({ reference, user }: Props) {
                 <main className="min-w-0 py-8 lg:py-10">
                     <article className="page-container">
                         <header className="flex min-w-0 flex-col items-start gap-5 sm:flex-row sm:items-end sm:justify-between">
-                            <div className="min-w-0">
+                            <div className="min-w-0 w-full sm:w-auto">
                                 <Link
                                     className="inline-flex min-h-11 items-center text-sm text-muted underline decoration-line underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                     href="/admin"
