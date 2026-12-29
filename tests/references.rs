@@ -458,6 +458,7 @@ fn malformed_png() -> Vec<u8> {
 
 async fn admin_user() -> laravel::Result<User> {
     create!(User::factory() {
+        role: "administrator",
         password: "test-password-with-at-least-sixteen-characters",
     })
     .await

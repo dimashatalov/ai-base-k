@@ -1,7 +1,7 @@
 use laravel::console::{Console, command};
 use laravel::model::create;
 
-use crate::models::User;
+use crate::models::{PRIMARY_ADMIN_EMAIL, User, UserRole};
 
 /// Create an administrator account without storing a default password.
 #[command("admin:create")]
@@ -18,6 +18,7 @@ pub async fn create_admin(console: &mut Console) -> laravel::Result<()> {
             }
         })
         .await?;
+    let email = email.trim().to_lowercase();
     let password = console
         .password("Choose a password")
         .required(true)
@@ -33,6 +34,8 @@ pub async fn create_admin(console: &mut Console) -> laravel::Result<()> {
     create!(User {
         name: &name,
         email: &email,
+        role: UserRole::Administrator.as_str(),
+        is_primary_admin: email == PRIMARY_ADMIN_EMAIL,
         email_verified_at: laravel::now(),
         password: &password,
     })

@@ -1,7 +1,7 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, library, references, taxonomy};
+use crate::http::handlers::{auth, library, references, taxonomy, users};
 
 pub fn routes(route: &mut Router) {
     route.get("/", async || Redirect::to("/admin"));
@@ -27,6 +27,13 @@ pub fn routes(route: &mut Router) {
         route.post("/admin/tags", taxonomy::store_tag);
         route.put("/admin/tags/{tag}", taxonomy::update_tag);
         route.delete("/admin/tags/{tag}", taxonomy::destroy_tag);
+        route.get("/admin/users", users::index);
+        route.get("/admin/users/create", users::create);
+        route.post("/admin/users", users::store);
+        route.get("/admin/users/{user}/edit", users::edit);
+        route.put("/admin/users/{user}", users::update);
+        route.put("/admin/users/{user}/password", users::update_password);
+        route.delete("/admin/users/{user}", users::destroy);
         route.post("/logout", auth::logout);
     });
 

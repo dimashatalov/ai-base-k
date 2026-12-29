@@ -10,7 +10,7 @@ interface ConfirmActionDialogProps {
     description: string;
     confirmLabel: string;
     busyLabel: string;
-    triggerRef: RefObject<HTMLButtonElement | null>;
+    triggerRef: RefObject<HTMLElement | null>;
     onOpenChange: (open: boolean) => void;
     onConfirm: () => void;
 }

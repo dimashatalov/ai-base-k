@@ -8,4 +8,4 @@ pub use category::Category;
 pub use reference::Reference;
 pub use reference_embedding::ReferenceEmbedding;
 pub use tag::Tag;
-pub use user::{User, UserFactory};
+pub use user::{AdminPolicy, PRIMARY_ADMIN_EMAIL, User, UserFactory, UserRole};
