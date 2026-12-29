@@ -342,6 +342,120 @@ async fn oversized_reference_images_are_rejected(app: Application) -> laravel::R
     Ok(())
 }
 
+#[laravel::test]
+async fn malformed_reference_images_return_field_errors_and_preserve_create_input(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = admin_user().await?;
+
+    app.post("/admin/references")
+        .from("/admin/references/create")
+        .acting_as(&user)
+        .attach("image", Attachment::from_data(malformed_png(), "malformed.png"))
+        .form([("title", "Keep this title"), ("description", "Keep this description")])
+        .await
+        .assert_redirect_back_with_errors(&["image"])
+        .assert_invalid_messages(&[(
+            "image",
+            "This file could not be read as an image. Choose a valid image file.",
+        )])
+        .assert_session_has_input("title", "Keep this title")
+        .assert_session_has_input("description", "Keep this description");
+
+    assert!(
+        Reference::first_where(Reference::title.eq("Keep this title"))
+            .await?
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn malformed_replacement_preserves_the_existing_image_and_valid_replacement_still_works(
+    app: Application,
+) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = admin_user().await?;
+    app.post("/admin/references")
+        .acting_as(&user)
+        .attach("image", Attachment::fake_image("original.png", 32, 24))
+        .form([("title", "Original title"), ("description", "Original description")])
+        .await
+        .assert_redirect();
+
+    let mut reference = Reference::first_where(Reference::title.eq("Original title"))
+        .await?
+        .expect("reference should have been stored");
+    let original_path = reference.original_path.clone();
+    let thumbnail_path = reference.thumbnail_path.clone();
+    let edit_path = format!("/admin/references/{}/edit", reference.id);
+
+    app.put(format!("/admin/references/{}", reference.id))
+        .from(&edit_path)
+        .acting_as(&user)
+        .attach("image", Attachment::from_data(malformed_png(), "malformed.png"))
+        .form([
+            ("title", "Keep the original title"),
+            ("description", "Keep the original description"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["image"])
+        .assert_invalid_messages(&[(
+            "image",
+            "This file could not be read as an image. Choose a valid image file.",
+        )])
+        .assert_session_has_input("title", "Keep the original title")
+        .assert_session_has_input("description", "Keep the original description");
+
+    reference.refresh().await?;
+    assert_eq!(reference.title, "Original title");
+    assert_eq!(reference.description.as_deref(), Some("Original description"));
+    assert_eq!(reference.original_path, original_path);
+    assert_eq!(reference.thumbnail_path, thumbnail_path);
+    disk.assert_exists(&original_path).await;
+    disk.assert_exists(&thumbnail_path).await;
+
+    app.get(&edit_path)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .component("References/Form")
+        .equals(
+            "reference.original_url",
+            format!("/admin/references/{}/image/original", reference.id),
+        )
+        .equals(
+            "reference.thumbnail_url",
+            format!("/admin/references/{}/image/thumbnail", reference.id),
+        );
+
+    app.put(format!("/admin/references/{}", reference.id))
+        .acting_as(&user)
+        .attach("image", Attachment::fake_image("replacement.png", 48, 36))
+        .form([("title", "Updated title"), ("description", "Updated description")])
+        .await
+        .assert_redirect_to(format!("/admin/references/{}", reference.id));
+
+    reference.refresh().await?;
+    assert_eq!(reference.title, "Updated title");
+    assert_eq!(reference.description.as_deref(), Some("Updated description"));
+    assert_eq!(reference.image_width, 48);
+    assert_eq!(reference.image_height, 36);
+    assert_ne!(reference.original_path, original_path);
+    assert_ne!(reference.thumbnail_path, thumbnail_path);
+    disk.assert_missing(&original_path).await;
+    disk.assert_missing(&thumbnail_path).await;
+    disk.assert_exists(&reference.original_path).await;
+    disk.assert_exists(&reference.thumbnail_path).await;
+
+    Ok(())
+}
+
+fn malformed_png() -> Vec<u8> {
+    b"\x89PNG\r\n\x1a\nnot an image".to_vec()
+}
+
 async fn admin_user() -> laravel::Result<User> {
     create!(User::factory() {
         password: "test-password-with-at-least-sixteen-characters",

@@ -3,6 +3,7 @@ use std::io::Cursor;
 use image::{DynamicImage, GenericImageView, ImageFormat};
 use laravel::http::UploadedFile;
 use laravel::storage;
+use laravel::validation::invalid;
 
 const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
 const THUMBNAIL_WIDTH: u32 = 640;
@@ -27,7 +28,9 @@ pub(crate) async fn store_bytes(bytes: Vec<u8>) -> laravel::Result<StoredImage> 
         return Err(laravel::abort(422));
     }
 
-    let format = image::guess_format(&bytes).map_err(|_| laravel::abort(422))?;
+    let Ok(format) = image::guess_format(&bytes) else {
+        invalid!(image => "This file could not be read as an image. Choose a valid image file.");
+    };
     let extension = match format {
         ImageFormat::Bmp => "bmp",
         ImageFormat::Gif => "gif",
@@ -35,7 +38,7 @@ pub(crate) async fn store_bytes(bytes: Vec<u8>) -> laravel::Result<StoredImage> 
         ImageFormat::Png => "png",
         ImageFormat::Tiff => "tiff",
         ImageFormat::WebP => "webp",
-        _ => return Err(laravel::abort(422)),
+        _ => invalid!(image => "This file could not be read as an image. Choose a valid image file."),
     };
     let content_type = match format {
         ImageFormat::Bmp => "image/bmp",
@@ -44,9 +47,11 @@ pub(crate) async fn store_bytes(bytes: Vec<u8>) -> laravel::Result<StoredImage> 
         ImageFormat::Png => "image/png",
         ImageFormat::Tiff => "image/tiff",
         ImageFormat::WebP => "image/webp",
-        _ => return Err(laravel::abort(422)),
+        _ => invalid!(image => "This file could not be read as an image. Choose a valid image file."),
     };
-    let decoded = image::load_from_memory_with_format(&bytes, format).map_err(|_| laravel::abort(422))?;
+    let Ok(decoded) = image::load_from_memory_with_format(&bytes, format) else {
+        invalid!(image => "This file could not be read as an image. Choose a valid image file.");
+    };
     let (width, height) = decoded.dimensions();
     let thumbnail = make_thumbnail(decoded)?;
     let id = uuid::Uuid::new_v4();
