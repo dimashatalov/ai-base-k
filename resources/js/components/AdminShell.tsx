@@ -45,7 +45,7 @@ export function AdminShell({ children, current, user }: AdminShellProps) {
                         <Dialog.Portal>
                             <Dialog.Backdrop className="fixed inset-0 z-40 bg-ink/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0" />
                             <Dialog.Popup
-                                className="fixed inset-y-0 right-0 z-50 flex w-[min(21rem,88vw)] flex-col border-l border-line bg-surface p-5 text-ink shadow-2xl transition-transform duration-200 data-ending-style:translate-x-full data-starting-style:translate-x-full motion-reduce:transition-none"
+                                className="fixed inset-y-0 right-0 z-50 flex w-[min(21rem,88vw)] flex-col border-l border-line bg-surface p-5 text-ink shadow-2xl transition-transform duration-200 data-ending-style:translate-x-full motion-reduce:transition-none"
                                 finalFocus={menuTriggerRef}
                                 onKeyDown={(event) => {
                                     if (event.key !== 'Escape') {
