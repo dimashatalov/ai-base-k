@@ -43,7 +43,7 @@ pub struct InstallInput {
     #[transform(lowercase)]
     #[validate(required, email)]
     email_confirmation: String,
-    #[validate(required, password(min = 16), confirmed)]
+    #[validate(required, password(min = 16))]
     password: Password,
     #[validate(required)]
     password_confirmation: String,
@@ -95,8 +95,12 @@ pub async fn store(Valid(input): Valid<InstallInput>) -> laravel::Result<Redirec
         invalid!(email_confirmation => "Enter the designated primary administrator email again to confirm it.");
     }
 
-    let email = email;
     let password = input.password;
+    if password.as_str() != input.password_confirmation {
+        invalid!(password_confirmation => "The password confirmation does not match.");
+    }
+
+    let email = email;
     if let Err(error) = db::transaction(async |_| {
         let administrators = User::query()
             .filter(User::role.eq(UserRole::Administrator.as_str()))

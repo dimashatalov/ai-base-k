@@ -172,7 +172,7 @@ async fn installation_rejects_email_confirmation_mismatch_on_confirmation_field(
 }
 
 #[laravel::test]
-async fn installation_rejects_password_confirmation_mismatch_on_password_field(app: Application) {
+async fn installation_rejects_password_confirmation_mismatch_on_confirmation_field(app: Application) {
     app.post("/install")
         .from("/install")
         .form([
@@ -182,8 +182,9 @@ async fn installation_rejects_password_confirmation_mismatch_on_password_field(a
             ("password_confirmation", "a-different-password-with-sixteen-chars"),
         ])
         .await
-        .assert_redirect_back_with_errors(&["password"])
-        .assert_valid(&["email", "email_confirmation"]);
+        .assert_redirect_back_with_errors(&["password_confirmation"])
+        .assert_valid(&["email", "email_confirmation", "password"])
+        .assert_invalid_messages(&[("password_confirmation", "password confirmation does not match")]);
 }
 
 #[laravel::test]
