@@ -1,8 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
 import { AdminShell } from '../../components/AdminShell';
+import { ConfirmActionDialog } from '../../components/ConfirmActionDialog';
 
 interface Project {
     id: number;
@@ -89,10 +90,15 @@ export default function ProjectBoard({
     const [query, setQuery] = useState(filters.q);
     const [contextOpen, setContextOpen] = useState(false);
     const [columnName, setColumnName] = useState('');
+    const columnNavigation = useRef<HTMLElement>(null);
     const taskForm = useForm<TaskData>({ title: '', description: '', priority: 'medium', assigned_to: '' });
     const contextForm = useForm<ContextData>({ title: '', body: '', links: '' });
     useEffect(() => setQuery(filters.q), [filters.q]);
     const contexts = useMemo(() => context_cards, [context_cards]);
+    const selectedColumnIndex = Math.max(
+        0,
+        columns.findIndex((column) => column.id === selectedColumn),
+    );
 
     function search(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -122,6 +128,22 @@ export default function ProjectBoard({
             { name: columnName },
             { onSuccess: () => setColumnName('') },
         );
+    }
+    function selectAdjacentColumn(direction: -1 | 1) {
+        const nextColumn = columns[selectedColumnIndex + direction];
+        if (nextColumn) setSelectedColumn(nextColumn.id);
+    }
+    function keepColumnButtonVisible(button: HTMLButtonElement) {
+        const navigation = columnNavigation.current;
+        if (!navigation) return;
+
+        const navigationBounds = navigation.getBoundingClientRect();
+        const buttonBounds = button.getBoundingClientRect();
+        if (buttonBounds.left < navigationBounds.left) {
+            navigation.scrollTo({ left: navigation.scrollLeft - (navigationBounds.left - buttonBounds.left) - 8 });
+        } else if (buttonBounds.right > navigationBounds.right) {
+            navigation.scrollTo({ left: navigation.scrollLeft + buttonBounds.right - navigationBounds.right + 8 });
+        }
     }
 
     return (
@@ -185,25 +207,52 @@ export default function ProjectBoard({
                             </button>
                         </form>
 
-                        <nav
-                            aria-label="Project board columns"
-                            className="mt-6 flex gap-2 overflow-x-auto pb-2 md:hidden"
-                        >
-                            {columns.map((column) => (
+                        <div className="mt-6 md:hidden">
+                            <p aria-live="polite" className="text-xs font-medium text-muted">
+                                Column {selectedColumnIndex + 1} of {columns.length}
+                            </p>
+                            <div className="mt-2 flex min-w-0 items-center gap-1">
                                 <button
-                                    aria-pressed={selectedColumn === column.id}
-                                    className={`min-h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${selectedColumn === column.id ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink'}`}
-                                    key={column.id}
-                                    onClick={() => setSelectedColumn(column.id)}
+                                    aria-label="Previous board column"
+                                    className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-surface text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+                                    disabled={selectedColumnIndex === 0}
+                                    onClick={() => selectAdjacentColumn(-1)}
                                     type="button"
                                 >
-                                    {column.name}
-                                    {column.name === 'Project'
-                                        ? ` (${contexts.length})`
-                                        : ` (${tasks.filter((task) => task.column_id === column.id).length})`}
+                                    <span aria-hidden="true">←</span>
                                 </button>
-                            ))}
-                        </nav>
+                                <nav
+                                    aria-label="Project board columns"
+                                    className="flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 pb-2"
+                                    ref={columnNavigation}
+                                >
+                                    {columns.map((column) => (
+                                        <button
+                                            aria-pressed={selectedColumn === column.id}
+                                            className={`min-h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${selectedColumn === column.id ? 'border-ink bg-ink text-white' : 'border-line bg-surface text-ink'}`}
+                                            key={column.id}
+                                            onClick={() => setSelectedColumn(column.id)}
+                                            onFocus={(event) => keepColumnButtonVisible(event.currentTarget)}
+                                            type="button"
+                                        >
+                                            {column.name}
+                                            {column.name === 'Project'
+                                                ? ` (${contexts.length})`
+                                                : ` (${tasks.filter((task) => task.column_id === column.id).length})`}
+                                        </button>
+                                    ))}
+                                </nav>
+                                <button
+                                    aria-label="Next board column"
+                                    className="grid size-10 shrink-0 place-items-center rounded-lg border border-line bg-surface text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+                                    disabled={selectedColumnIndex >= columns.length - 1}
+                                    onClick={() => selectAdjacentColumn(1)}
+                                    type="button"
+                                >
+                                    <span aria-hidden="true">→</span>
+                                </button>
+                            </div>
+                        </div>
 
                         <div className="mt-3 grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4">
                             {columns.map((column) => {
@@ -291,6 +340,9 @@ export default function ProjectBoard({
                                                             </div>
                                                         </dl>
                                                         {is_admin && <ContextEdit projectId={project.id} card={card} />}
+                                                        {is_admin && (
+                                                            <ContextArchiveAction card={card} projectId={project.id} />
+                                                        )}
                                                         {is_admin && (
                                                             <ContextAttachmentUpload
                                                                 projectId={project.id}
@@ -812,6 +864,60 @@ function ContextEdit({ projectId, card }: { projectId: number; card: ContextCard
                 </form>
             )}
         </div>
+    );
+}
+
+function ContextArchiveAction({ card, projectId }: { card: ContextCard; projectId: number }) {
+    const trigger = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+
+    function archive() {
+        setBusy(true);
+        setError('');
+        router.delete(`/admin/projects/${projectId}/context/${card.id}`, {
+            onError: () => setError('Project guidance could not be archived. Try again.'),
+            onHttpException: () => setError('Project guidance could not be archived. Try again.'),
+            onFinish: () => setBusy(false),
+            onSuccess: () => {
+                setOpen(false);
+                setError('');
+            },
+        });
+    }
+
+    return (
+        <>
+            <div className="mt-3 border-t border-line pt-3">
+                <button
+                    className="inline-flex min-h-10 items-center rounded-lg border border-danger/45 bg-danger-soft px-3 text-sm font-semibold text-danger hover:bg-[#fbe6e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+                    onClick={() => {
+                        setError('');
+                        setOpen(true);
+                    }}
+                    ref={trigger}
+                    type="button"
+                >
+                    Archive guidance
+                </button>
+            </div>
+            <ConfirmActionDialog
+                busy={busy}
+                busyLabel="Archiving…"
+                confirmLabel="Archive guidance"
+                description={`Archive “${card.title}”? It will leave the active Project guidance lane. Its links and files will be retained.`}
+                error={error}
+                onConfirm={archive}
+                onOpenChange={(nextOpen) => {
+                    if (!nextOpen) setError('');
+                    setOpen(nextOpen);
+                }}
+                open={open}
+                title="Archive project guidance?"
+                triggerRef={trigger}
+            />
+        </>
     );
 }
 

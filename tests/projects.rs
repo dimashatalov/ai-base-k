@@ -175,6 +175,62 @@ async fn project_administrators_keep_default_columns_fixed_and_archive_custom_co
 }
 
 #[laravel::test]
+async fn project_administrators_can_soft_archive_guidance_but_members_cannot(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let member = User::factory().create().await?;
+    let project = create!(Project {
+        name: "Guidance archive",
+        created_by: owner.id,
+    })
+    .await?;
+    create!(ProjectMember {
+        project_id: project.id,
+        user_id: owner.id,
+        role: ProjectRole::Administrator.as_str(),
+    })
+    .await?;
+    create!(ProjectMember {
+        project_id: project.id,
+        user_id: member.id,
+        role: ProjectRole::Member.as_str(),
+    })
+    .await?;
+    let card = create!(ProjectContextCard {
+        project_id: project.id,
+        title: "Project overview",
+        body: "Read these instructions before starting.",
+        created_by: owner.id,
+        edited_by: owner.id,
+        archived_at: None,
+    })
+    .await?;
+
+    app.delete(format!("/admin/projects/{}/context/{}", project.id, card.id))
+        .acting_as(&member)
+        .from(&format!("/admin/projects/{}", project.id))
+        .await
+        .assert_forbidden();
+    assert!(ProjectContextCard::find_or_fail(card.id).await?.archived_at.is_none());
+
+    app.delete(format!("/admin/projects/{}/context/{}", project.id, card.id))
+        .acting_as(&owner)
+        .from(&format!("/admin/projects/{}", project.id))
+        .await
+        .assert_redirect_to(format!("/admin/projects/{}", project.id));
+
+    let archived = ProjectContextCard::find_or_fail(card.id).await?;
+    assert!(archived.archived_at.is_some());
+    app.get(format!("/admin/projects/{}", project.id))
+        .acting_as(&member)
+        .await
+        .assert_inertia()
+        .component("Projects/Board")
+        .has_count("context_cards", 0);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn invitation_expiry_resend_revoke_and_email_authorization_are_enforced(app: Application) -> laravel::Result<()> {
     let owner = User::factory().create().await?;
     let invitee = User::factory().create().await?;
