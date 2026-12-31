@@ -65,6 +65,141 @@ async fn taskboard_tokens_are_user_bound_scoped_and_revocable(app: Application) 
 }
 
 #[laravel::test(app = authenticated_app)]
+async fn taskboard_mcp_rejects_malformed_column_and_priority_values_without_mutation(
+    app: Application,
+) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let token = issue_taskboard_token(&user).await?;
+    app.post("/admin/projects")
+        .acting_as(&user)
+        .from("/admin/projects/create")
+        .form([("name", "MCP validation project")])
+        .await
+        .assert_redirect();
+    let project = Project::first_where(Project::name.eq("MCP validation project"))
+        .await?
+        .expect("project should be created");
+
+    let existing = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.create",
+        json!({ "project_id": project.id, "title": "Existing task", "priority": "top" }),
+    )
+    .await;
+    assert_eq!(existing["result"]["isError"], false);
+    let task_id = existing["result"]["structuredContent"]["id"].as_i64().expect("task id");
+    let task_count = ProjectTask::query()
+        .filter(ProjectTask::project_id.eq(project.id))
+        .count()
+        .await?;
+    assert_eq!(task_count, 1);
+
+    let malformed_filter = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.list",
+        json!({ "project_id": project.id, "column_key": 7 }),
+    )
+    .await;
+    assert_eq!(malformed_filter["result"]["isError"], true);
+    assert_eq!(
+        malformed_filter["result"]["structuredContent"]["error"]["message"],
+        "column_key must be a string."
+    );
+    assert!(malformed_filter["result"]["structuredContent"]["items"].is_null());
+    let null_filter = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.list",
+        json!({ "project_id": project.id, "column_key": null }),
+    )
+    .await;
+    assert_eq!(null_filter["result"]["isError"], false);
+    assert_eq!(
+        null_filter["result"]["structuredContent"]["items"]
+            .as_array()
+            .expect("task items")
+            .len(),
+        1
+    );
+
+    let malformed_column = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.create",
+        json!({ "project_id": project.id, "title": "Must not be created", "column_key": 7 }),
+    )
+    .await;
+    let malformed_priority = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.create",
+        json!({ "project_id": project.id, "title": "Must not be created", "priority": 7 }),
+    )
+    .await;
+    assert_eq!(malformed_column["result"]["isError"], true);
+    assert_eq!(
+        malformed_column["result"]["structuredContent"]["error"]["message"],
+        "column_key must be a string."
+    );
+    assert_eq!(malformed_priority["result"]["isError"], true);
+    assert_eq!(
+        malformed_priority["result"]["structuredContent"]["error"]["message"],
+        "priority must be a string or null."
+    );
+    let task_count_after_create_errors = ProjectTask::query()
+        .filter(ProjectTask::project_id.eq(project.id))
+        .count()
+        .await?;
+    assert_eq!(task_count_after_create_errors, task_count);
+
+    let malformed_update = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.update",
+        json!({ "project_id": project.id, "task_id": task_id, "title": "Must not be updated", "priority": [] }),
+    )
+    .await;
+    assert_eq!(malformed_update["result"]["isError"], true);
+    assert_eq!(
+        malformed_update["result"]["structuredContent"]["error"]["message"],
+        "priority must be a string or null."
+    );
+    let unchanged = ProjectTask::find_or_fail(task_id).await?;
+    assert_eq!(unchanged.title, "Existing task");
+    assert_eq!(unchanged.priority, "top");
+
+    let null_column_and_priority = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.create",
+        json!({ "project_id": project.id, "title": "Nulls preserve defaults", "column_key": null, "priority": null }),
+    )
+    .await;
+    assert_eq!(null_column_and_priority["result"]["isError"], false);
+    assert_eq!(
+        null_column_and_priority["result"]["structuredContent"]["column"]["key"],
+        "to_do"
+    );
+    assert_eq!(
+        null_column_and_priority["result"]["structuredContent"]["priority"],
+        "medium"
+    );
+
+    let null_priority_update = call_tool(
+        &app,
+        &token,
+        "taskboard.tasks.update",
+        json!({ "project_id": project.id, "task_id": task_id, "priority": null }),
+    )
+    .await;
+    assert_eq!(null_priority_update["result"]["structuredContent"]["priority"], "top");
+
+    Ok(())
+}
+
+#[laravel::test(app = authenticated_app)]
 async fn taskboard_mcp_enforces_membership_and_supports_project_task_lifecycle(
     app: Application,
 ) -> laravel::Result<()> {
@@ -408,6 +543,25 @@ async fn taskboard_mcp_enforces_membership_and_supports_project_task_lifecycle(
     );
 
     let image_base64 = encoded_png();
+    let oversized_image = call_tool(
+        &app,
+        &member_token,
+        "taskboard.attachments.upload",
+        json!({ "project_id": project.id, "owner_type": "task", "owner_id": task_id, "file_name": "oversized.png", "content_type": "image/png", "content_base64": encoded_png_with_dimensions(8193, 1) }),
+    )
+    .await;
+    assert_eq!(oversized_image["result"]["isError"], true);
+    assert_eq!(
+        oversized_image["result"]["structuredContent"]["error"]["message"],
+        "Images must be at most 8192 pixels per side and 12 megapixels."
+    );
+    assert_eq!(
+        ProjectTaskAttachment::query()
+            .filter(ProjectTaskAttachment::task_id.eq(task_id))
+            .count()
+            .await?,
+        0
+    );
     let unsupported_upload = call_tool(
         &app,
         &member_token,
@@ -657,8 +811,12 @@ async fn call_tool(app: &Application, token: &str, name: &str, arguments: Value)
 }
 
 fn encoded_png() -> String {
+    encoded_png_with_dimensions(4, 4)
+}
+
+fn encoded_png_with_dimensions(width: u32, height: u32) -> String {
     let mut bytes = Cursor::new(Vec::new());
-    DynamicImage::new_rgb8(4, 4)
+    DynamicImage::new_rgb8(width, height)
         .write_to(&mut bytes, ImageFormat::Png)
         .expect("PNG fixture should encode");
     STANDARD.encode(bytes.into_inner())

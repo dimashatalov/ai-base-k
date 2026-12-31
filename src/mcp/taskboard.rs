@@ -865,11 +865,12 @@ async fn tasks_list(arguments: &Value, user: &User) -> TaskboardResult<Value> {
     let project_id = required_id(arguments, "project_id")?;
     require_project(project_id, user.id).await?;
     let (cursor, limit) = pagination(arguments)?;
+    let column_key = optional_string(arguments, "column_key", 40)?;
     let mut query = ProjectTask::query().filter(ProjectTask::project_id.eq(project_id));
     if let Some(cursor) = cursor {
         query = query.filter(ProjectTask::id.gt(cursor));
     }
-    if let Some(key) = arguments.get("column_key").and_then(Value::as_str) {
+    if let Some(key) = column_key {
         let column = find_column(project_id, key, true).await?;
         if column.name == "Project" {
             return Err(TaskboardError::validation(
@@ -912,12 +913,13 @@ async fn tasks_create(arguments: &Value, user: &User) -> TaskboardResult<Value> 
     require_project(project_id, user.id).await?;
     let title = required_string(arguments, "title", 200)?;
     let description = optional_string(arguments, "description", 20000)?.unwrap_or_default();
+    let column_key = optional_string(arguments, "column_key", 40)?;
     let priority = priority(arguments, None)?;
     let assignee = optional_user_id(arguments, "assignee_user_id")?;
     project_actions::validate_assignee(project_id, assignee)
         .await
         .map_err(|_| TaskboardError::validation("Choose an active project member as the assignee."))?;
-    let column = match arguments.get("column_key").and_then(Value::as_str) {
+    let column = match column_key {
         Some(key) => find_column(project_id, key, true).await?,
         None => find_column(project_id, "to_do", true).await?,
     };
@@ -1467,11 +1469,11 @@ impl AttachmentFields for ProjectContextAttachment {
 }
 
 fn priority(arguments: &Value, current: Option<&str>) -> TaskboardResult<TaskPriority> {
-    let value = arguments
-        .get("priority")
-        .and_then(Value::as_str)
-        .or(current)
-        .unwrap_or("medium");
+    let value = match arguments.get("priority") {
+        None | Some(Value::Null) => current.unwrap_or("medium"),
+        Some(Value::String(value)) => value,
+        Some(_) => return Err(TaskboardError::validation("priority must be a string or null.")),
+    };
     TaskPriority::parse(value)
         .ok_or_else(|| TaskboardError::validation("priority must be low, medium, top, or urgent."))
 }

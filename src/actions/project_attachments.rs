@@ -1,11 +1,16 @@
 use std::io::Cursor;
 
-use image::{DynamicImage, ImageFormat};
+use image::{DynamicImage, ImageFormat, ImageReader, Limits};
 use laravel::http::UploadedFile;
 use laravel::storage;
 use laravel::validation::invalid;
 
 const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
+const MAX_IMAGE_DIMENSION: u32 = 8192;
+const MAX_IMAGE_PIXELS: u64 = 12_000_000;
+const MAX_IMAGE_DECODE_BYTES: u64 = 64 * 1024 * 1024;
+const IMAGE_SIZE_MESSAGE: &str = "Images must be at most 8192 pixels per side and 12 megapixels.";
+const DAMAGED_IMAGE_MESSAGE: &str = "This image file is damaged. Choose a valid PNG, JPEG, WebP, or GIF.";
 
 pub(crate) struct StoredAttachment {
     pub(crate) storage_path: String,
@@ -108,12 +113,7 @@ fn inspect(bytes: &[u8], client_name: &str) -> Result<(&'static str, String, Opt
                 return Err("Choose a PNG, JPEG, WebP, or GIF image, PDF, TXT, or MD file.");
             }
         };
-        let image = match image::load_from_memory_with_format(bytes, format) {
-            Ok(image) => image,
-            Err(_) => {
-                return Err("This image file is damaged. Choose a valid PNG, JPEG, WebP, or GIF.");
-            }
-        };
+        let image = decode_image(bytes, format)?;
         return Ok((extension, content_type.to_owned(), Some(image)));
     }
 
@@ -141,6 +141,36 @@ fn inspect(bytes: &[u8], client_name: &str) -> Result<(&'static str, String, Opt
     Err("Choose a PNG, JPEG, WebP, or GIF image, PDF, TXT, or MD file.")
 }
 
+fn decode_image(bytes: &[u8], format: ImageFormat) -> Result<DynamicImage, &'static str> {
+    let dimensions = ImageReader::with_format(Cursor::new(bytes), format)
+        .into_dimensions()
+        .map_err(|_| DAMAGED_IMAGE_MESSAGE)?;
+    validate_image_dimensions(dimensions.0, dimensions.1)?;
+
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
+    limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
+    limits.max_alloc = Some(MAX_IMAGE_DECODE_BYTES);
+    reader.limits(limits);
+    reader.decode().map_err(|error| match error {
+        image::ImageError::Limits(_) => IMAGE_SIZE_MESSAGE,
+        _ => DAMAGED_IMAGE_MESSAGE,
+    })
+}
+
+fn validate_image_dimensions(width: u32, height: u32) -> Result<(), &'static str> {
+    if width == 0
+        || height == 0
+        || width > MAX_IMAGE_DIMENSION
+        || height > MAX_IMAGE_DIMENSION
+        || u64::from(width) * u64::from(height) > MAX_IMAGE_PIXELS
+    {
+        return Err(IMAGE_SIZE_MESSAGE);
+    }
+    Ok(())
+}
+
 fn safe_name(value: &str) -> String {
     let name = value.rsplit(['/', '\\']).next().unwrap_or_default();
     let sanitized = name
@@ -162,4 +192,16 @@ fn thumbnail(image: DynamicImage) -> laravel::Result<Vec<u8>> {
         .write_to(&mut output, ImageFormat::Png)
         .map_err(|_| laravel::abort(422))?;
     Ok(output.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::validate_image_dimensions;
+
+    #[test]
+    fn image_dimensions_respect_side_and_total_pixel_limits() {
+        assert!(validate_image_dimensions(4000, 3000).is_ok());
+        assert!(validate_image_dimensions(8193, 1).is_err());
+        assert!(validate_image_dimensions(4000, 3001).is_err());
+    }
 }
