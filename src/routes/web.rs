@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth, installation, library, projects, references, taxonomy, users};
+use crate::http::handlers::{auth, installation, library, mcp_tokens, projects, references, taxonomy, users};
 
 pub fn routes(route: &mut Router) {
     route.get("/", installation::root);
@@ -39,6 +39,9 @@ pub fn routes(route: &mut Router) {
         route.put("/admin/users/{user}", users::update);
         route.put("/admin/users/{user}/password", users::update_password);
         route.delete("/admin/users/{user}", users::destroy);
+        route.get("/admin/mcp-tokens", mcp_tokens::index);
+        route.post("/admin/mcp-tokens", mcp_tokens::store);
+        route.delete("/admin/mcp-tokens/{token}", mcp_tokens::destroy);
         route.get("/admin/projects", projects::index);
         route.get("/admin/projects/create", projects::create);
         route.post("/admin/projects", projects::store);

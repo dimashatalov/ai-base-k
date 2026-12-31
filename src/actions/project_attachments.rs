@@ -15,28 +15,54 @@ pub(crate) struct StoredAttachment {
     pub(crate) size_bytes: i64,
 }
 
+pub(crate) enum StoreAttachmentError {
+    Validation(String),
+    Backend(laravel::Error),
+}
+
+impl From<laravel::Error> for StoreAttachmentError {
+    fn from(error: laravel::Error) -> Self {
+        Self::Backend(error)
+    }
+}
+
 pub(crate) async fn store_upload(
     upload: &UploadedFile,
     project_id: i64,
     owner_path: &str,
 ) -> laravel::Result<StoredAttachment> {
     let bytes = upload.bytes().await?;
+    match store_bytes(&bytes, upload.client_name(), project_id, owner_path).await {
+        Ok(stored) => Ok(stored),
+        Err(StoreAttachmentError::Validation(message)) => invalid!(file => message),
+        Err(StoreAttachmentError::Backend(error)) => Err(error),
+    }
+}
+
+pub(crate) async fn store_bytes(
+    bytes: &[u8],
+    client_name: &str,
+    project_id: i64,
+    owner_path: &str,
+) -> Result<StoredAttachment, StoreAttachmentError> {
     if bytes.is_empty() {
-        invalid!(file => "Choose a non-empty file.");
+        return Err(StoreAttachmentError::Validation("Choose a non-empty file.".into()));
     }
     if bytes.len() > MAX_FILE_BYTES {
-        invalid!(file => "Choose a file no larger than 10 MiB.");
+        return Err(StoreAttachmentError::Validation(
+            "Choose a file no larger than 10 MiB.".into(),
+        ));
     }
 
-    let (extension, content_type, image) = inspect(&bytes, upload.client_name())?;
-    let original_name = safe_name(upload.client_name());
-    let storage_path = upload
-        .store_as(
-            &format!("project-attachments/{project_id}/{owner_path}"),
-            format!("{}.{}", uuid::Uuid::new_v4(), extension),
-        )
-        .disk("local")
-        .await?;
+    let (extension, content_type, image) =
+        inspect(bytes, client_name).map_err(|message| StoreAttachmentError::Validation(message.into()))?;
+    let original_name = safe_name(client_name);
+    let storage_path = format!(
+        "project-attachments/{project_id}/{owner_path}/{}.{}",
+        uuid::Uuid::new_v4(),
+        extension
+    );
+    storage::disk("local")?.put(&storage_path, bytes.to_vec()).await?;
 
     let thumbnail_path = if let Some(image) = image {
         let thumbnail = thumbnail(image)?;
@@ -46,7 +72,7 @@ pub(crate) async fn store_upload(
         );
         if let Err(error) = storage::disk("local")?.put(&path, thumbnail).await {
             let _ = storage::disk("local")?.delete(&storage_path).await;
-            return Err(error);
+            return Err(StoreAttachmentError::Backend(error));
         }
         Some(path)
     } else {
@@ -71,19 +97,21 @@ pub(crate) async fn delete_files(storage_path: &str, thumbnail_path: Option<&str
     }
 }
 
-fn inspect(bytes: &[u8], client_name: &str) -> laravel::Result<(&'static str, String, Option<DynamicImage>)> {
+fn inspect(bytes: &[u8], client_name: &str) -> Result<(&'static str, String, Option<DynamicImage>), &'static str> {
     if let Ok(format) = image::guess_format(bytes) {
         let (extension, content_type) = match format {
             ImageFormat::Gif => ("gif", "image/gif"),
             ImageFormat::Jpeg => ("jpg", "image/jpeg"),
             ImageFormat::Png => ("png", "image/png"),
             ImageFormat::WebP => ("webp", "image/webp"),
-            _ => invalid!(file => "Choose a PNG, JPEG, WebP, or GIF image, PDF, TXT, or MD file."),
+            _ => {
+                return Err("Choose a PNG, JPEG, WebP, or GIF image, PDF, TXT, or MD file.");
+            }
         };
         let image = match image::load_from_memory_with_format(bytes, format) {
             Ok(image) => image,
             Err(_) => {
-                invalid!(file => "This image file is damaged. Choose a valid PNG, JPEG, WebP, or GIF.");
+                return Err("This image file is damaged. Choose a valid PNG, JPEG, WebP, or GIF.");
             }
         };
         return Ok((extension, content_type.to_owned(), Some(image)));
@@ -110,7 +138,7 @@ fn inspect(bytes: &[u8], client_name: &str) -> laravel::Result<(&'static str, St
         ));
     }
 
-    invalid!(file => "Choose a PNG, JPEG, WebP, or GIF image, PDF, TXT, or MD file.");
+    Err("Choose a PNG, JPEG, WebP, or GIF image, PDF, TXT, or MD file.")
 }
 
 fn safe_name(value: &str) -> String {

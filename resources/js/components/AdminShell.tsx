@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 interface AdminShellProps {
     user: string;
-    current: 'library' | 'taxonomy' | 'reference' | 'users' | 'projects';
+    current: 'library' | 'taxonomy' | 'reference' | 'users' | 'projects' | 'mcp-tokens';
     children: ReactNode;
 }
 
@@ -176,6 +176,14 @@ function NavigationLinks({ current, onNavigate }: { current: AdminShellProps['cu
                 onClick={onNavigate}
             >
                 Projects
+            </Link>
+            <Link
+                aria-current={current === 'mcp-tokens' ? 'page' : undefined}
+                className={`inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${current === 'mcp-tokens' ? 'border border-info/25 bg-info-soft text-info' : 'border border-transparent text-muted hover:bg-neutral-soft hover:text-ink'}`}
+                href="/admin/mcp-tokens"
+                onClick={onNavigate}
+            >
+                MCP access
             </Link>
         </>
     );

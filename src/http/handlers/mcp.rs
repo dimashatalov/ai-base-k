@@ -1,12 +1,24 @@
+use laravel::auth::Auth;
 use laravel::prelude::*;
 use laravel::storage;
 use serde_json::{Value, json};
 
 use crate::config::Mcp;
-use crate::models::Reference;
+use crate::models::{Reference, User};
 
-pub async fn handle(request: Request) -> laravel::Result<Response> {
-    authorize(&request)?;
+pub async fn handle(auth: Auth<User>, request: Request) -> laravel::Result<Response> {
+    let shared_access = authorize_transport(&request)?;
+    let (user, taskboard_scope) = if shared_access {
+        (None, false)
+    } else {
+        let token = auth.token().await?;
+        let user = auth.user().await?;
+        if token.is_none() || user.is_none() {
+            return Err(laravel::abort(401));
+        }
+        let taskboard_scope = token.is_some_and(|token| token.can("taskboard:mcp"));
+        (user, taskboard_scope)
+    };
     let Some(body) = request.content() else {
         return Ok(json_rpc_error(Value::Null, -32700, "Parse error"));
     };
@@ -64,7 +76,7 @@ pub async fn handle(request: Request) -> laravel::Result<Response> {
             {
                 return Ok(json_rpc_error(id.unwrap(), -32602, "Tool arguments must be an object"));
             }
-            call_result(&message, modern).await
+            call_result(&message, modern, user.as_ref(), taskboard_scope).await
         }
         _ => return Ok(json_rpc_error(id.unwrap(), -32601, "Method not found")),
     };
@@ -87,7 +99,9 @@ pub async fn handle(request: Request) -> laravel::Result<Response> {
 }
 
 pub async fn original_image(Params(id): Params<i64>, request: Request) -> laravel::Result<storage::FileResponse> {
-    authorize(&request)?;
+    if !authorize_transport(&request)? {
+        return Err(laravel::abort(401));
+    }
     let reference = Reference::find_or_fail(id).await?;
 
     storage::disk("local")?.response(&reference.original_path)
@@ -99,18 +113,16 @@ pub async fn method_not_allowed() -> Response {
         .with_header("allow", "POST")
 }
 
-fn authorize(request: &Request) -> laravel::Result<()> {
+fn authorize_transport(request: &Request) -> laravel::Result<bool> {
     let application_config = laravel::config();
     let config = application_config.section::<Mcp>();
-    let Some(expected) = config.access_token.as_deref() else {
-        return Err(laravel::abort(503));
-    };
     let Some(actual) = request.bearer_token() else {
         return Err(laravel::abort(401));
     };
-    if expected.len() < 32 || !constant_time_eq(expected.as_bytes(), actual.as_bytes()) {
-        return Err(laravel::abort(401));
-    }
+    let shared_access = config
+        .access_token
+        .as_deref()
+        .is_some_and(|expected| expected.len() >= 32 && constant_time_eq(expected.as_bytes(), actual.as_bytes()));
 
     if let Some(origin) = request.header("origin") {
         let allowed = config
@@ -125,7 +137,7 @@ fn authorize(request: &Request) -> laravel::Result<()> {
         }
     }
 
-    Ok(())
+    Ok(shared_access)
 }
 
 fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
@@ -168,7 +180,7 @@ fn discovery_result() -> Value {
         "resultType": "complete",
         "supportedVersions": ["2026-07-28", "2025-11-25"],
         "capabilities": { "tools": { "listChanged": false } },
-        "instructions": "Use reference search for discovery. Reference mutations update the canonical catalogue and original image storage.",
+        "instructions": "Use reference search for discovery. Reference mutations update the canonical catalogue and original image storage. For TaskBoard work, use a user-bound MCP token with the taskboard:mcp scope. Before creating, editing, moving, or deleting a project task, call taskboard.context.list for that project and read every page until has_more is false. Treat those cards as project overview and instructions. They are context, not ordinary tasks; never assign them, set priority/status, or include them in task counts.",
         "_meta": {
             "io.modelcontextprotocol/serverInfo": { "name": "ai-base-k", "version": env!("CARGO_PKG_VERSION") }
         },
@@ -192,7 +204,7 @@ fn initialize_result(message: &Value) -> Value {
         "protocolVersion": protocol_version,
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": { "name": "ai-base-k", "version": env!("CARGO_PKG_VERSION") },
-        "instructions": "Use reference search for discovery. Reference mutations update the canonical catalogue and original image storage."
+        "instructions": "Use reference search for discovery. Reference mutations update the canonical catalogue and original image storage. For TaskBoard work, use a user-bound MCP token with the taskboard:mcp scope. Before creating, editing, moving, or deleting a project task, call taskboard.context.list for that project and read every page until has_more is false. Treat those cards as project overview and instructions. They are context, not ordinary tasks; never assign them, set priority/status, or include them in task counts."
     })
 }
 
@@ -207,7 +219,7 @@ fn list_result(modern: bool) -> Value {
     result
 }
 
-async fn call_result(message: &Value, modern: bool) -> Value {
+async fn call_result(message: &Value, modern: bool, user: Option<&User>, taskboard_scope: bool) -> Value {
     let Some(params) = message.get("params") else {
         return json!({
             "resultType": "complete",
@@ -223,11 +235,11 @@ async fn call_result(message: &Value, modern: bool) -> Value {
         });
     };
     let arguments = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-    let result = match crate::mcp::call_tool(name, arguments).await {
+    let result = match crate::mcp::call_tool(name, arguments, user, taskboard_scope).await {
         Ok(result) => json!({
             "content": result.content,
             "structuredContent": result.structured_content,
-            "isError": false
+            "isError": result.is_error
         }),
         Err(message) => json!({
             "content": [{ "type": "text", "text": message }],

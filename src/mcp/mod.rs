@@ -1,11 +1,15 @@
 mod references;
+mod taskboard;
 mod taxonomy;
 
 use serde_json::{Value, json};
 
+use crate::models::User;
+
 pub(crate) struct ToolResult {
     pub(crate) structured_content: Value,
     pub(crate) content: Vec<Value>,
+    pub(crate) is_error: bool,
 }
 
 impl ToolResult {
@@ -13,6 +17,15 @@ impl ToolResult {
         Self {
             content: vec![json!({ "type": "text", "text": value.to_string() })],
             structured_content: value,
+            is_error: false,
+        }
+    }
+
+    pub(crate) fn error(code: &str, message: &str) -> Self {
+        Self {
+            content: vec![json!({ "type": "text", "text": message })],
+            structured_content: json!({ "error": { "code": code, "message": message } }),
+            is_error: true,
         }
     }
 }
@@ -29,10 +42,25 @@ pub(crate) fn known_tool(name: &str) -> bool {
             | "references.reindex"
             | "categories.manage"
             | "tags.manage"
-    )
+    ) || taskboard::known_tool(name)
 }
 
-pub(crate) async fn call_tool(name: &str, arguments: Value) -> Result<ToolResult, String> {
+pub(crate) async fn call_tool(
+    name: &str,
+    arguments: Value,
+    user: Option<&User>,
+    taskboard_scope: bool,
+) -> Result<ToolResult, String> {
+    if taskboard::known_tool(name) {
+        return Ok(taskboard::call(name, arguments, user, taskboard_scope).await);
+    }
+    if user.is_some() {
+        return Ok(ToolResult::error(
+            "unauthorized",
+            "User-bound MCP tokens in this application are limited to TaskBoard tools.",
+        ));
+    }
+
     let value = match name {
         "references.search" => references::search(arguments).await?,
         "references.get" => references::get(arguments).await?,
@@ -50,7 +78,7 @@ pub(crate) async fn call_tool(name: &str, arguments: Value) -> Result<ToolResult
 }
 
 pub(crate) fn tools() -> Vec<Value> {
-    vec![
+    let mut tools = vec![
         tool(
             "references.search",
             "Search references by exact text and semantic similarity, with category, tag, source, and image-type filters.",
@@ -152,7 +180,9 @@ pub(crate) fn tools() -> Vec<Value> {
                 "required": ["action"]
             }),
         ),
-    ]
+    ];
+    tools.extend(taskboard::tools());
+    tools
 }
 
 fn tool(name: &str, description: &str, input_schema: Value) -> Value {
