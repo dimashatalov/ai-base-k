@@ -6,6 +6,7 @@ use app::models::{
 };
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use futures_util::TryStreamExt;
 use image::{DynamicImage, ImageFormat};
 use laravel::Application;
 use laravel::auth::PersonalAccessToken;
@@ -108,6 +109,42 @@ async fn taskboard_mcp_rejects_malformed_column_and_priority_values_without_muta
         "column_key must be a string."
     );
     assert!(malformed_filter["result"]["structuredContent"]["items"].is_null());
+
+    let tool_list = app
+        .post("/api/mcp")
+        .header("authorization", format!("Bearer {MCP_TOKEN}"))
+        .header("mcp-method", "tools/list")
+        .json(json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/list" }))
+        .await;
+    let tool_list: Value = tool_list.assert_ok().json();
+    let tools = tool_list["result"]["tools"].as_array().expect("tool list");
+    let schema = |name: &str| {
+        &tools
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .unwrap_or_else(|| panic!("missing {name} tool"))["inputSchema"]["properties"]
+    };
+    assert_eq!(
+        schema("taskboard.tasks.list")["column_key"]["type"],
+        json!(["string", "null"])
+    );
+    assert_eq!(
+        schema("taskboard.tasks.create")["column_key"]["type"],
+        json!(["string", "null"])
+    );
+    assert_eq!(
+        schema("taskboard.tasks.create")["priority"]["type"],
+        json!(["string", "null"])
+    );
+    assert_eq!(
+        schema("taskboard.tasks.update")["priority"]["type"],
+        json!(["string", "null"])
+    );
+    assert_eq!(
+        schema("taskboard.tasks.create")["priority"]["enum"],
+        json!(["low", "medium", "top", "urgent", null])
+    );
+
     let null_filter = call_tool(
         &app,
         &token,
@@ -543,25 +580,73 @@ async fn taskboard_mcp_enforces_membership_and_supports_project_task_lifecycle(
     );
 
     let image_base64 = encoded_png();
-    let oversized_image = call_tool(
-        &app,
-        &member_token,
-        "taskboard.attachments.upload",
-        json!({ "project_id": project.id, "owner_type": "task", "owner_id": task_id, "file_name": "oversized.png", "content_type": "image/png", "content_base64": encoded_png_with_dimensions(8193, 1) }),
-    )
-    .await;
-    assert_eq!(oversized_image["result"]["isError"], true);
-    assert_eq!(
-        oversized_image["result"]["structuredContent"]["error"]["message"],
-        "Images must be at most 8192 pixels per side and 12 megapixels."
-    );
-    assert_eq!(
-        ProjectTaskAttachment::query()
-            .filter(ProjectTaskAttachment::task_id.eq(task_id))
-            .count()
-            .await?,
-        0
-    );
+    for (extension, content_type, format) in [
+        ("png", "image/png", ImageFormat::Png),
+        ("jpg", "image/jpeg", ImageFormat::Jpeg),
+        ("webp", "image/webp", ImageFormat::WebP),
+        ("gif", "image/gif", ImageFormat::Gif),
+    ] {
+        let accepted_name = format!("accepted.{extension}");
+        let accepted_image = call_tool(
+            &app,
+            &member_token,
+            "taskboard.attachments.upload",
+            json!({ "project_id": project.id, "owner_type": "task", "owner_id": task_id, "file_name": accepted_name, "content_type": content_type, "content_base64": encoded_image_with_dimensions(4, 4, format) }),
+        )
+        .await;
+        assert_eq!(accepted_image["result"]["isError"], false, "{accepted_name}");
+        let accepted_id = accepted_image["result"]["structuredContent"]["attachment"]["id"]
+            .as_i64()
+            .expect("accepted attachment id");
+        let stored = ProjectTaskAttachment::find_or_fail(accepted_id).await?;
+        assert_eq!(stored.content_type, content_type);
+        disk.assert_exists(&stored.storage_path).await;
+
+        let removed = call_tool(
+            &app,
+            &member_token,
+            "taskboard.attachments.remove",
+            json!({ "project_id": project.id, "owner_type": "task", "owner_id": task_id, "attachment_id": accepted_id }),
+        )
+        .await;
+        assert_eq!(removed["result"]["structuredContent"]["removed"], true);
+        disk.assert_missing(&stored.storage_path).await;
+        if let Some(thumbnail_path) = stored.thumbnail_path.as_deref() {
+            disk.assert_missing(thumbnail_path).await;
+        }
+
+        for (width, height) in [(8193, 1), (4000, 3001)] {
+            let file_name = format!("oversized-{width}-{height}.{extension}");
+            let oversized_image = call_tool(
+                &app,
+                &member_token,
+                "taskboard.attachments.upload",
+                json!({ "project_id": project.id, "owner_type": "task", "owner_id": task_id, "file_name": file_name, "content_type": content_type, "content_base64": encoded_image_with_dimensions(width, height, format) }),
+            )
+            .await;
+            assert_eq!(oversized_image["result"]["isError"], true, "{file_name}");
+            assert_eq!(
+                oversized_image["result"]["structuredContent"]["error"]["message"],
+                "Images must be at most 8192 pixels per side and 12 megapixels.",
+                "{file_name}"
+            );
+            assert_eq!(
+                ProjectTaskAttachment::query()
+                    .filter(ProjectTaskAttachment::task_id.eq(task_id))
+                    .count()
+                    .await?,
+                0,
+                "{file_name} must not create an attachment"
+            );
+            assert!(
+                disk.all_files("project-attachments")
+                    .try_collect::<Vec<_>>()
+                    .await?
+                    .is_empty(),
+                "{file_name} must not create stored files"
+            );
+        }
+    }
     let unsupported_upload = call_tool(
         &app,
         &member_token,
@@ -815,10 +900,14 @@ fn encoded_png() -> String {
 }
 
 fn encoded_png_with_dimensions(width: u32, height: u32) -> String {
+    encoded_image_with_dimensions(width, height, ImageFormat::Png)
+}
+
+fn encoded_image_with_dimensions(width: u32, height: u32, format: ImageFormat) -> String {
     let mut bytes = Cursor::new(Vec::new());
     DynamicImage::new_rgb8(width, height)
-        .write_to(&mut bytes, ImageFormat::Png)
-        .expect("PNG fixture should encode");
+        .write_to(&mut bytes, format)
+        .expect("image fixture should encode");
     STANDARD.encode(bytes.into_inner())
 }
 

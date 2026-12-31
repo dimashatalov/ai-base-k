@@ -8,7 +8,6 @@ use laravel::validation::invalid;
 const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION: u32 = 8192;
 const MAX_IMAGE_PIXELS: u64 = 12_000_000;
-const MAX_IMAGE_DECODE_BYTES: u64 = 64 * 1024 * 1024;
 const IMAGE_SIZE_MESSAGE: &str = "Images must be at most 8192 pixels per side and 12 megapixels.";
 const DAMAGED_IMAGE_MESSAGE: &str = "This image file is damaged. Choose a valid PNG, JPEG, WebP, or GIF.";
 
@@ -151,7 +150,6 @@ fn decode_image(bytes: &[u8], format: ImageFormat) -> Result<DynamicImage, &'sta
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
     limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
-    limits.max_alloc = Some(MAX_IMAGE_DECODE_BYTES);
     reader.limits(limits);
     reader.decode().map_err(|error| match error {
         image::ImageError::Limits(_) => IMAGE_SIZE_MESSAGE,

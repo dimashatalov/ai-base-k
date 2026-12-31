@@ -234,7 +234,7 @@ pub(crate) fn tools() -> Vec<Value> {
             "taskboard.tasks.list",
             "List ordinary task cards with stable pagination. Project context cards are never returned as tasks.",
             json!({
-                "type": "object", "properties": { "project_id": id_schema(), "column_key": { "type": "string", "maxLength": 40 }, "assignee_user_id": { "type": ["integer", "null"], "minimum": 1 }, "cursor": { "type": ["string", "null"], "maxLength": 40 }, "limit": { "type": "integer", "minimum": 1, "maximum": MAX_PAGE_SIZE } }, "required": ["project_id"]
+                "type": "object", "properties": { "project_id": id_schema(), "column_key": { "type": ["string", "null"], "maxLength": 40 }, "assignee_user_id": { "type": ["integer", "null"], "minimum": 1 }, "cursor": { "type": ["string", "null"], "maxLength": 40 }, "limit": { "type": "integer", "minimum": 1, "maximum": MAX_PAGE_SIZE } }, "required": ["project_id"]
             }),
         ),
         tool(
@@ -246,14 +246,14 @@ pub(crate) fn tools() -> Vec<Value> {
             "taskboard.tasks.create",
             CONTEXT_INSTRUCTION,
             json!({
-                "type": "object", "properties": { "project_id": id_schema(), "title": { "type": "string", "minLength": 1, "maxLength": 200 }, "description": { "type": "string", "maxLength": 20000 }, "column_key": { "type": "string", "maxLength": 40 }, "priority": { "type": "string", "enum": ["low", "medium", "top", "urgent"] }, "assignee_user_id": { "type": ["integer", "null"], "minimum": 1 } }, "required": ["project_id", "title"]
+                "type": "object", "properties": { "project_id": id_schema(), "title": { "type": "string", "minLength": 1, "maxLength": 200 }, "description": { "type": "string", "maxLength": 20000 }, "column_key": { "type": ["string", "null"], "maxLength": 40 }, "priority": { "type": ["string", "null"], "enum": ["low", "medium", "top", "urgent", null] }, "assignee_user_id": { "type": ["integer", "null"], "minimum": 1 } }, "required": ["project_id", "title"]
             }),
         ),
         tool(
             "taskboard.tasks.update",
             CONTEXT_INSTRUCTION,
             json!({
-                "type": "object", "properties": { "project_id": id_schema(), "task_id": id_schema(), "title": { "type": "string", "minLength": 1, "maxLength": 200 }, "description": { "type": "string", "maxLength": 20000 }, "priority": { "type": "string", "enum": ["low", "medium", "top", "urgent"] }, "assignee_user_id": { "type": ["integer", "null"], "minimum": 1 } }, "required": ["project_id", "task_id"]
+                "type": "object", "properties": { "project_id": id_schema(), "task_id": id_schema(), "title": { "type": "string", "minLength": 1, "maxLength": 200 }, "description": { "type": "string", "maxLength": 20000 }, "priority": { "type": ["string", "null"], "enum": ["low", "medium", "top", "urgent", null] }, "assignee_user_id": { "type": ["integer", "null"], "minimum": 1 } }, "required": ["project_id", "task_id"]
             }),
         ),
         tool(
