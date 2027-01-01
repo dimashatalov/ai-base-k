@@ -91,6 +91,7 @@ export default function ProjectBoard({
     const [contextOpen, setContextOpen] = useState(false);
     const [columnName, setColumnName] = useState('');
     const columnNavigation = useRef<HTMLElement>(null);
+    const searchInput = useRef<HTMLInputElement>(null);
     const taskForm = useForm<TaskData>({ title: '', description: '', priority: 'medium', assigned_to: '' });
     const contextForm = useForm<ContextData>({ title: '', body: '', links: '' });
     useEffect(() => setQuery(filters.q), [filters.q]);
@@ -99,6 +100,8 @@ export default function ProjectBoard({
         0,
         columns.findIndex((column) => column.id === selectedColumn),
     );
+    const isSearching = Boolean(filters.q.trim());
+    const noMatchingTasks = isSearching && tasks.length === 0;
 
     function search(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -107,6 +110,11 @@ export default function ProjectBoard({
             { q: query.trim() },
             { preserveState: true, preserveScroll: true, replace: true },
         );
+    }
+    function clearSearch() {
+        setQuery('');
+        searchInput.current?.focus();
+        router.get(`/admin/projects/${project.id}`, {}, { preserveState: true, preserveScroll: true, replace: true });
     }
     function createTask(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -196,6 +204,7 @@ export default function ProjectBoard({
                                 id="task-search"
                                 onChange={(event) => setQuery(event.target.value)}
                                 placeholder="Search tasks"
+                                ref={searchInput}
                                 type="search"
                                 value={query}
                             />
@@ -206,6 +215,30 @@ export default function ProjectBoard({
                                 Search
                             </button>
                         </form>
+
+                        {noMatchingTasks && (
+                            <section
+                                aria-labelledby="task-search-empty-title"
+                                className="mt-4 flex min-w-0 flex-col items-start gap-3 rounded-xl border border-dashed border-line bg-paper px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                                role="status"
+                            >
+                                <div className="min-w-0">
+                                    <h2 className="break-words text-base font-semibold" id="task-search-empty-title">
+                                        No matching tasks
+                                    </h2>
+                                    <p className="mt-1 break-words text-sm leading-6 text-muted">
+                                        No tasks match “{filters.q}”. Clear the search to see all board tasks.
+                                    </p>
+                                </div>
+                                <button
+                                    className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-[#3b3c37] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                    onClick={clearSearch}
+                                    type="button"
+                                >
+                                    Clear search
+                                </button>
+                            </section>
+                        )}
 
                         <div className="mt-6 md:hidden">
                             <p aria-live="polite" className="text-xs font-medium text-muted">
@@ -507,9 +540,11 @@ export default function ProjectBoard({
                                                         </select>
                                                     </article>
                                                 ))}
-                                                {columnTasks.length === 0 && (
+                                                {columnTasks.length === 0 && !noMatchingTasks && (
                                                     <p className="rounded-xl border border-dashed border-line bg-surface p-4 text-sm text-muted">
-                                                        No tasks in this column.
+                                                        {isSearching
+                                                            ? 'No matching tasks in this column.'
+                                                            : 'No tasks in this column.'}
                                                     </p>
                                                 )}
                                             </div>
