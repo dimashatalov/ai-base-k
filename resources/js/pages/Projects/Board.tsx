@@ -466,7 +466,7 @@ export default function ProjectBoard({
                                             <div className="grid gap-3">
                                                 {columnTasks.map((task) => (
                                                     <article
-                                                        className="min-w-0 rounded-xl border border-line bg-surface p-4"
+                                                        className="min-w-0 rounded-xl border border-control-line bg-surface p-4"
                                                         key={task.id}
                                                     >
                                                         <Link
