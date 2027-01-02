@@ -262,7 +262,7 @@ pub async fn resend_invitation(project_id: i64, invitation_id: i64) -> laravel::
     Ok(invite)
 }
 
-pub async fn change_member_role(project_id: i64, member_id: i64, role: &str) -> laravel::Result<()> {
+pub async fn change_member_role(project_id: i64, member_id: i64, actor_id: u64, role: &str) -> laravel::Result<bool> {
     if ![ProjectRole::Administrator.as_str(), ProjectRole::Member.as_str()].contains(&role) {
         invalid!(role => "Choose Administrator or Member.");
     }
@@ -287,9 +287,10 @@ pub async fn change_member_role(project_id: i64, member_id: i64, role: &str) -> 
         {
             invalid!(role => "Promote another project administrator before demoting the last one.");
         }
+        let is_self_demoted = member.user_id == actor_id && role == ProjectRole::Member.as_str();
         update!(member { role }).await?;
         touch_project(project_id).await?;
-        Ok(())
+        Ok(is_self_demoted)
     })
     .await
 }

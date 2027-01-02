@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
@@ -86,6 +86,7 @@ export default function ProjectBoard({
     tasks,
     user,
 }: Props) {
+    const status = usePage().props.status;
     const [selectedColumn, setSelectedColumn] = useState(columns[0]?.id ?? 0);
     const [query, setQuery] = useState(filters.q);
     const [contextOpen, setContextOpen] = useState(false);
@@ -160,6 +161,15 @@ export default function ProjectBoard({
             <AdminShell current="projects" user={user}>
                 <main className="min-w-0 py-7 lg:py-9">
                     <div className="page-container min-w-0">
+                        {typeof status === 'string' && (
+                            <p
+                                aria-live="polite"
+                                className="mb-5 rounded-lg border border-line bg-neutral-soft px-4 py-3 text-sm font-medium"
+                                role="status"
+                            >
+                                {status}
+                            </p>
+                        )}
                         <header className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                             <div className="min-w-0">
                                 <Link

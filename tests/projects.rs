@@ -586,6 +586,59 @@ async fn project_membership_changes_reassign_tasks_and_preserve_an_administrator
 }
 
 #[laravel::test]
+async fn administrators_can_demote_themselves_and_land_on_the_member_board(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let next_administrator = User::factory().create().await?;
+    app.post("/admin/projects")
+        .acting_as(&owner)
+        .from("/admin/projects/create")
+        .form([("name", "Self demotion")])
+        .await
+        .assert_redirect();
+    let project = Project::first_where(Project::name.eq("Self demotion"))
+        .await?
+        .expect("project should be created");
+    create!(ProjectMember {
+        project_id: project.id,
+        user_id: next_administrator.id,
+        role: ProjectRole::Administrator.as_str(),
+    })
+    .await?;
+    let owner_membership = ProjectMember::query()
+        .filter(ProjectMember::project_id.eq(project.id) & ProjectMember::user_id.eq(owner.id))
+        .first_or_fail()
+        .await?;
+
+    app.post(format!(
+        "/admin/projects/{}/members/{}/role",
+        project.id, owner_membership.id
+    ))
+    .acting_as(&owner)
+    .from(&format!("/admin/projects/{}/settings", project.id))
+    .form([("role", "member")])
+    .follow_redirects()
+    .await
+    .assert_ok()
+    .assert_inertia()
+    .component("Projects/Board")
+    .equals(
+        "status",
+        "Your project role is now Member. You still have access to this project.",
+    );
+
+    assert_eq!(ProjectMember::find_or_fail(owner_membership.id).await?.role, "member");
+    app.get(format!("/admin/projects/{}", project.id))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Projects/Board")
+        .equals("is_admin", false);
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn task_and_comment_lifecycle_updates_editor_timestamps_and_keeps_failed_changes(
     app: Application,
 ) -> laravel::Result<()> {

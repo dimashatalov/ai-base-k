@@ -485,7 +485,13 @@ pub async fn change_member_role(
     Valid(input): Valid<RoleInput>,
 ) -> laravel::Result<Redirect> {
     project_actions::require_admin(project_id, actor.id).await?;
-    project_actions::change_member_role(project_id, member_id, &input.role).await?;
+    let is_self_demoted = project_actions::change_member_role(project_id, member_id, actor.id, &input.role).await?;
+    if is_self_demoted {
+        return Ok(Redirect::to(format!("/admin/projects/{project_id}")).with(
+            "status",
+            "Your project role is now Member. You still have access to this project.",
+        ));
+    }
     Ok(Redirect::to(format!("/admin/projects/{project_id}/settings")))
 }
 

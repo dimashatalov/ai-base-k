@@ -1,8 +1,9 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { AdminShell } from '../../components/AdminShell';
+import { ConfirmActionDialog } from '../../components/ConfirmActionDialog';
 
 interface Project {
     id: number;
@@ -33,13 +34,65 @@ interface InviteData {
     email: string;
     role: 'member' | 'administrator';
 }
+
+function roleName(role: Member['role']) {
+    return role === 'administrator' ? 'Administrator' : 'Member';
+}
+
 export default function ProjectSettings({ invitations, members, project, user }: Props) {
     const inviteForm = useForm<InviteData>({ email: '', role: 'member' });
+    const roleChangeTriggerRef = useRef<HTMLElement | null>(null);
     const [copyState, setCopyState] = useState('');
+    const [roleChange, setRoleChange] = useState<{ member: Member; role: Member['role'] } | null>(null);
+    const [roleChangeBusy, setRoleChangeBusy] = useState(false);
+    const [roleErrors, setRoleErrors] = useState<Record<number, string>>({});
+
     function invite(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         inviteForm.post(`/admin/projects/${project.id}/invitations`, { onSuccess: () => inviteForm.reset() });
     }
+
+    function requestRoleChange(member: Member, role: Member['role'], trigger: HTMLSelectElement) {
+        if (role === member.role) return;
+
+        roleChangeTriggerRef.current = trigger;
+        setRoleErrors((errors) => {
+            const nextErrors = { ...errors };
+            delete nextErrors[member.id];
+            return nextErrors;
+        });
+        setRoleChange({ member, role });
+    }
+
+    function confirmRoleChange() {
+        if (!roleChange) return;
+
+        const { member, role } = roleChange;
+        setRoleChangeBusy(true);
+        router.post(
+            `/admin/projects/${project.id}/members/${member.id}/role`,
+            { role },
+            {
+                onSuccess: () => setRoleChange(null),
+                onError: (errors) => {
+                    setRoleErrors((current) => ({
+                        ...current,
+                        [member.id]: errors.role ?? 'The project role could not be changed. Try again.',
+                    }));
+                    setRoleChange(null);
+                },
+                onHttpException: () => {
+                    setRoleErrors((current) => ({
+                        ...current,
+                        [member.id]: 'The project role could not be changed. Try again when the service is available.',
+                    }));
+                    setRoleChange(null);
+                },
+                onFinish: () => setRoleChangeBusy(false),
+            },
+        );
+    }
+
     async function copyInvite(path: string) {
         try {
             await navigator.clipboard.writeText(new URL(path, window.location.origin).toString());
@@ -161,12 +214,17 @@ export default function ProjectSettings({ invitations, members, project, user }:
                                                     Project role
                                                 </label>
                                                 <select
+                                                    aria-describedby={
+                                                        roleErrors[member.id] ? `role-${member.id}-error` : undefined
+                                                    }
+                                                    aria-invalid={Boolean(roleErrors[member.id])}
                                                     className="form-control min-h-10"
                                                     id={`role-${member.id}`}
                                                     onChange={(event) =>
-                                                        router.post(
-                                                            `/admin/projects/${project.id}/members/${member.id}/role`,
-                                                            { role: event.target.value },
+                                                        requestRoleChange(
+                                                            member,
+                                                            event.target.value as Member['role'],
+                                                            event.currentTarget,
                                                         )
                                                     }
                                                     value={member.role}
@@ -176,6 +234,15 @@ export default function ProjectSettings({ invitations, members, project, user }:
                                                 </select>
                                             </div>
                                         </div>
+                                        {roleErrors[member.id] && (
+                                            <p
+                                                className="mt-2 text-sm text-danger"
+                                                id={`role-${member.id}-error`}
+                                                role="alert"
+                                            >
+                                                {roleErrors[member.id]}
+                                            </p>
+                                        )}
                                         {members.length > 1 && (
                                             <RemoveMemberForm
                                                 member={member}
@@ -274,6 +341,25 @@ export default function ProjectSettings({ invitations, members, project, user }:
                     </div>
                 </main>
             </AdminShell>
+            <ConfirmActionDialog
+                busy={roleChangeBusy}
+                busyLabel="Changing role…"
+                confirmLabel="Change role"
+                confirmTone="primary"
+                description={
+                    roleChange
+                        ? `${roleChange.member.name}'s project role will change from ${roleName(roleChange.member.role)} to ${roleName(roleChange.role)}. ${roleChange.role === 'administrator' ? 'This grants permission to manage project members, invitations, columns, guidance, and tasks.' : 'This removes project administration permissions while keeping their project membership active.'}`
+                        : ''
+                }
+                error=""
+                onConfirm={confirmRoleChange}
+                onOpenChange={(open) => {
+                    if (!open) setRoleChange(null);
+                }}
+                open={roleChange !== null}
+                title={roleChange ? `Change ${roleChange.member.name}'s project role?` : 'Change project role?'}
+                triggerRef={roleChangeTriggerRef}
+            />
         </>
     );
 }

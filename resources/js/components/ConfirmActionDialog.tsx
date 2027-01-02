@@ -11,6 +11,7 @@ interface ConfirmActionDialogProps {
     confirmLabel: string;
     busyLabel: string;
     triggerRef: RefObject<HTMLElement | null>;
+    confirmTone?: 'danger' | 'primary';
     onOpenChange: (open: boolean) => void;
     onConfirm: () => void;
 }
@@ -19,6 +20,7 @@ export function ConfirmActionDialog({
     busy,
     busyLabel,
     confirmLabel,
+    confirmTone = 'danger',
     description,
     error,
     onConfirm,
@@ -66,7 +68,7 @@ export function ConfirmActionDialog({
                             Cancel
                         </AlertDialog.Close>
                         <button
-                            className="inline-flex min-h-11 items-center rounded-lg bg-danger px-4 py-2 text-sm font-semibold text-white hover:bg-[#701e1b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-wait disabled:opacity-60"
+                            className={`inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-wait disabled:opacity-60 ${confirmTone === 'danger' ? 'bg-danger hover:bg-[#701e1b] focus-visible:outline-danger' : 'bg-ink hover:bg-ink/90 focus-visible:outline-ink'}`}
                             disabled={busy}
                             onClick={onConfirm}
                             type="button"
