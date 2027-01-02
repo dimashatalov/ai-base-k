@@ -139,7 +139,7 @@ export default function InstallationIndex({ administrator_email, can_install, ch
                                 <p className="mt-1 text-xs text-muted">Last checked {checkedAt.toLocaleTimeString()}</p>
                             </div>
                             <button
-                                className="min-h-11 rounded-lg border border-line px-3 text-sm font-semibold hover:bg-neutral-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60"
+                                className="min-h-11 rounded-lg border border-control-line px-3 text-sm font-semibold hover:bg-neutral-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:bg-neutral-soft"
                                 disabled={checking}
                                 onClick={runChecks}
                                 type="button"
@@ -329,7 +329,7 @@ export default function InstallationIndex({ administrator_email, can_install, ch
                                     </p>
                                 )}
                                 <button
-                                    className="min-h-12 w-full rounded-lg bg-ink px-5 text-sm font-semibold text-white hover:bg-[#3b3c37] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
+                                    className="min-h-12 w-full rounded-lg bg-ink px-5 text-sm font-semibold text-white hover:bg-[#3b3c37] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border disabled:border-control-line disabled:bg-neutral-soft disabled:text-ink sm:w-auto"
                                     disabled={!can_install || form.processing}
                                     type="submit"
                                 >
@@ -351,7 +351,7 @@ export default function InstallationIndex({ administrator_email, can_install, ch
                     </section>
 
                     <Dialog.Root onOpenChange={setPromptOpen} open={promptOpen}>
-                        <Dialog.Trigger className="mt-5 min-h-11 rounded-lg border border-line bg-surface px-4 text-sm font-semibold hover:bg-neutral-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+                        <Dialog.Trigger className="mt-5 min-h-11 rounded-lg border border-control-line bg-surface px-4 text-sm font-semibold hover:bg-neutral-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
                             View installation prompt for AI
                         </Dialog.Trigger>
                         <Dialog.Portal>
