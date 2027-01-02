@@ -81,6 +81,7 @@ export default function TaskPage({ attachments, columns, comments, current_user_
         assigned_to: task.assigned_to?.toString() ?? '',
     });
     const commentForm = useForm<CommentData>({ body: '' });
+    const [successMessage, setSuccessMessage] = useState('');
     const [uploads, setUploads] = useState<UploadEntry[]>([]);
     const nextUploadId = useRef(0);
     const uploadTokens = useRef(new Map<number, CancelToken>());
@@ -95,12 +96,19 @@ export default function TaskPage({ attachments, columns, comments, current_user_
     );
     function saveTask(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        form.put(`/admin/projects/${project.id}/tasks/${task.id}`);
+        setSuccessMessage('');
+        form.put(`/admin/projects/${project.id}/tasks/${task.id}`, {
+            onSuccess: () => setSuccessMessage('Task saved.'),
+        });
     }
     function addComment(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        setSuccessMessage('');
         commentForm.post(`/admin/projects/${project.id}/tasks/${task.id}/comments`, {
-            onSuccess: () => commentForm.reset(),
+            onSuccess: () => {
+                commentForm.reset();
+                setSuccessMessage('Comment posted.');
+            },
         });
     }
     function chooseFiles(files: FileList | null) {
@@ -243,6 +251,9 @@ export default function TaskPage({ attachments, columns, comments, current_user_
                         >
                             ← Back to {project.name}
                         </Link>
+                        <p aria-atomic="true" aria-live="polite" className="sr-only" role="status">
+                            {successMessage}
+                        </p>
                         <header className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
                                 <p className="text-xs font-semibold tracking-[0.18em] text-muted">PROJECT TASK</p>
