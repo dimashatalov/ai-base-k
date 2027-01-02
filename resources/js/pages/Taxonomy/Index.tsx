@@ -1,5 +1,5 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { AdminShell } from '../../components/AdminShell';
@@ -32,18 +32,20 @@ export default function TaxonomyIndex({ categories, tags, user }: Props) {
     const [tagRequestError, setTagRequestError] = useState('');
     const orderedCategories = [...categories].sort((a, b) => a.path.localeCompare(b.path));
 
+    useEffect(() => {
+        const targetId = categoryForm.errors.name
+            ? 'new-category-name'
+            : categoryForm.errors.parent_id
+              ? 'new-category-parent'
+              : undefined;
+
+        if (targetId) document.getElementById(targetId)?.focus();
+    }, [categoryForm.errors.name, categoryForm.errors.parent_id]);
+
     function createCategory(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setCategoryRequestError('');
         categoryForm.post('/admin/categories', {
-            onError: (errors) => {
-                const targetId = errors.name
-                    ? 'new-category-name'
-                    : errors.parent_id
-                      ? 'new-category-parent'
-                      : undefined;
-                if (targetId) window.requestAnimationFrame(() => document.getElementById(targetId)?.focus());
-            },
             onHttpException: () => setCategoryRequestError('The category could not be added. Try saving again.'),
             onSuccess: () => categoryForm.reset(),
         });
@@ -419,7 +421,7 @@ function CategoryRow({ category, categories }: { category: Category; categories:
                         {form.processing ? 'Saving…' : 'Save category'}
                     </button>
                     <button
-                        className="inline-flex min-h-11 items-center rounded-lg border border-danger/45 bg-danger-soft px-3 py-2 text-sm font-semibold text-danger hover:bg-[#fbe6e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-60"
+                        className="inline-flex min-h-11 items-center rounded-lg border border-danger bg-danger-soft px-3 py-2 text-sm font-semibold text-danger hover:bg-[#fbe6e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={childCount > 0}
                         onClick={() => {
                             setDeleteError('');
